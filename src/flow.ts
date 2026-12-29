@@ -48,7 +48,7 @@ export class FlowAnimation {
   private fanAngle = 0;
   private readonly still = matchMedia("(prefers-reduced-motion: reduce)");
 
-  constructor(readonly canvas: HTMLCanvasElement, lines: Record<string, string>, private clamps: Clamp[], private fan?: HTMLElement | null, private covers: [number, number, number, number][] = []) {
+  constructor(readonly canvas: HTMLCanvasElement, lines: Record<string, string>, private clamps: Clamp[], private fan?: HTMLElement | null, private covers: [number, number, number, number][] = [], private stage = { w: STAGE_W, h: STAGE_H, unit: 1 }) {
     const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
     for (const [name, d] of Object.entries(lines)) {
       path.setAttribute("d", d);
@@ -80,9 +80,9 @@ export class FlowAnimation {
   }
 
   resize(scale: number): void {
-    this.scale = Math.min(2, Math.max(0.2, scale * devicePixelRatio));
-    const w = Math.round(STAGE_W * this.scale);
-    const h = Math.round(STAGE_H * this.scale);
+    this.scale = Math.min(this.stage.unit < 1 ? 3 : 2, Math.max(0.2, scale * devicePixelRatio));
+    const w = Math.round(this.stage.w * this.scale);
+    const h = Math.round(this.stage.h * this.scale);
     if (this.canvas.width !== w) this.canvas.width = w;
     if (this.canvas.height !== h) this.canvas.height = h;
     this.wake();
@@ -119,7 +119,8 @@ export class FlowAnimation {
     const ease = 1 - Math.exp(-dt * 3);
     let active = false;
     g.setTransform(this.scale, 0, 0, this.scale, 0, 0);
-    g.clearRect(0, 0, STAGE_W, STAGE_H);
+    g.clearRect(0, 0, this.stage.w, this.stage.h);
+    const u = this.stage.unit;
     if (!this.still.matches) {
       g.lineCap = "butt";
       for (const t of this.tracks.values()) {
@@ -129,10 +130,10 @@ export class FlowAnimation {
         if (!on && t.alpha < 0.02) continue;
         active = true;
         const w = Math.abs(t.power);
-        t.phase = (t.phase + (62 + Math.sqrt(w) * 1.5) * dt) % GAP;
+        t.phase = (t.phase + (62 + Math.sqrt(w) * 1.5) * u * dt) % (GAP * u);
         this.pulses(g, t, t.power < 0, t.alpha * t.dim * Math.min(1, 0.7 + w / 5000));
       }
-      for (const [x, y, vertical] of this.clamps) g.clearRect(x - (vertical ? 9 : 3), y - (vertical ? 3 : 9), vertical ? 18 : 6, vertical ? 6 : 18);
+      for (const [x, y, vertical] of this.clamps) g.clearRect(x - (vertical ? 9 : 3) * u, y - (vertical ? 3 : 9) * u, (vertical ? 18 : 6) * u, (vertical ? 6 : 18) * u);
       for (const c of this.covers) g.clearRect(...c);
       this.fanSpeed += (this.fanTarget - this.fanSpeed) * (1 - Math.exp(-dt * 0.8)); // spins up and down gently
       if (this.fanTarget || this.fanSpeed > 1) {
@@ -150,17 +151,19 @@ export class FlowAnimation {
       const i = Math.max(0, Math.min(n - 1, Math.round(d / STEP)));
       return reverse ? n - 1 - i : i;
     };
-    for (let head = t.phase; head - TAIL < t.length; head += GAP) {
+    const u = this.stage.unit;
+    const tail = TAIL * u;
+    for (let head = t.phase; head - tail < t.length; head += GAP * u) {
       const parts = 14;
       for (let k = 0; k < parts; k++) {
-        const a = head - TAIL + (k * TAIL) / parts;
-        const b = a + TAIL / parts + 0.6;
+        const a = head - tail + (k * tail) / parts;
+        const b = a + tail / parts + 0.6;
         if (b <= 0 || a >= t.length) continue;
         const f = (k + 1) / parts;
         const [from, to] = [at(Math.max(0, a)), at(Math.min(t.length, b))];
         if (from === to) continue;
         g.strokeStyle = `rgba(${t.rgb},${(alpha * f * f * 0.95).toFixed(3)})`;
-        g.lineWidth = (5.4 - 2 * f) * t.width;
+        g.lineWidth = (5.4 - 2 * f) * t.width * u;
         g.beginPath();
         g.moveTo(t.points[from * 2], t.points[from * 2 + 1]);
         const dir = to > from ? 1 : -1;

@@ -8,14 +8,15 @@ import grilleImage from "../assets/wall-fan-grille.jpg";
 import { NO_SOURCES, fetchCharged, fetchSources, fetchToday, fetchWater, type ChargedEnergy, type Sources, type WaterUse } from "./energy";
 import type { DetailContext } from "./detail";
 import { FlowAnimation, type LineState } from "./flow";
-import { renderHeatPump, renderHeatPumpRows } from "./heat-pump";
+import { renderHeatPump } from "./heat-pump";
 import { HEAT_PUMP_CLAMPS, HEAT_PUMP_LINES, heatPumpLines } from "./heat-pump-lines";
 import { formatter, translator, type Format, type T } from "./i18n";
 import { IDLE_W, buildModel, fanSeconds, type Model, type Value } from "./model";
+import { PHONE, PHONE_AREAS, PHONE_H, PHONE_UNIT, PHONE_W, phoneHeatPumpRows, phoneWallboxRows, renderPhoneHeatPump, renderPhoneWall, renderPhoneWallbox } from "./phone";
 import { styles } from "./styles";
 import { fireEvent, type CardConfig, type HomeAssistant } from "./types";
 import { AREAS, CLAMPS, COLORS, FITTINGS, LINES, STAGE_H, STAGE_W, WINDOWS, type AreaName, type ColorName, type LineName } from "./wall";
-import { CHARGER_COLOR, WALLBOX_CLAMPS, WALLBOX_LINES, renderWallbox, renderWallboxRows, wallboxLines } from "./wallbox";
+import { CHARGER_COLOR, WALLBOX_CLAMPS, WALLBOX_LINES, renderWallbox, wallboxLines } from "./wallbox";
 
 export const CARD_TAG = "utility-room-card";
 const NARROW_PX = 620;
@@ -113,7 +114,7 @@ export class UtilityRoomCard extends LitElement {
     const width = this.clientWidth;
     if (!width) return;
     this.narrow = width < NARROW_PX;
-    let scale = width / STAGE_W;
+    let scale = width / (this.narrow ? PHONE_W : STAGE_W);
     if (this.isPanel && !this.narrow) {
       const top = Math.max(0, this.getBoundingClientRect().top + window.scrollY);
       scale = Math.min(scale, Math.max(240, window.innerHeight - top) / STAGE_H);
@@ -193,7 +194,9 @@ export class UtilityRoomCard extends LitElement {
     // Each view has its own canvas, so a change of view starts a new animation.
     if (this.canvas && this.flow?.canvas !== this.canvas) {
       this.flow?.setVisible(false);
-      this.flow = this.view === "wallbox" ? new FlowAnimation(this.canvas, WALLBOX_LINES, WALLBOX_CLAMPS)
+      const phone = PHONE[this.view];
+      this.flow = this.narrow ? new FlowAnimation(this.canvas, phone.lines, phone.clamps, this.blades, phone.covers, { w: PHONE_W, h: PHONE_H[this.view], unit: PHONE_UNIT })
+        : this.view === "wallbox" ? new FlowAnimation(this.canvas, WALLBOX_LINES, WALLBOX_CLAMPS)
         : this.view === "heat_pump" ? new FlowAnimation(this.canvas, HEAT_PUMP_LINES, HEAT_PUMP_CLAMPS, this.blades)
         : new FlowAnimation(this.canvas, LINES, CLAMPS, this.blades, FITTINGS);
       this.flow.setVisible(this.onScreen);
@@ -251,15 +254,21 @@ export class UtilityRoomCard extends LitElement {
       const pump = this.view === "heat_pump";
       const idle = pump && !fanSeconds(m.heatPump);
       const context: DetailContext = { config: this.config, t, f, more: (id) => this.more(id), close: () => this.show("wall") };
-      return html`<ha-card class=${this.narrow ? "narrow" : ""} @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.show("wall")}>
+      if (this.narrow) return this.renderPhone(idle ? "night" : "", pump ? renderPhoneHeatPump(m, context) : renderPhoneWallbox(m, context), pump ? phoneHeatPumpRows(m, context) : phoneWallboxRows(m, context));
+      return html`<ha-card @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.show("wall")}>
         <div class="fit" style="width:${STAGE_W * this.scale}px;height:${STAGE_H * this.scale}px"><div class="stage ${idle ? "night" : ""}" style="transform:scale(${this.scale})">${pump ? renderHeatPump(m, context) : renderWallbox(m, context)}</div></div>
-        ${!this.narrow ? nothing : pump ? renderHeatPumpRows(m, context) : renderWallboxRows(m, context)}
       </ha-card>`;
     }
     const night = m.pv !== undefined && !active(m.pv);
-    return html`<ha-card class=${this.narrow ? "narrow" : ""}>
+    const light = m.state === "outage" ? "outage" : night ? "night" : "";
+    if (this.narrow) {
+      const lines = Object.fromEntries(this.lines(m).map((l) => [l.name, l]));
+      const wall = renderPhoneWall(m, { config: this.config, t, f, lines, sentence: this.sentence(m, t, f), state: this.stateText(m, t), charger: this.chargerText(m, t, f) });
+      return this.renderPhone(light, html`${wall}${this.renderAreas(t)}`);
+    }
+    return html`<ha-card>
       <div class="fit" style="width:${STAGE_W * this.scale}px;height:${STAGE_H * this.scale}px">
-        <div class="stage ${m.state === "outage" ? "outage" : night ? "night" : ""}" style="transform:scale(${this.scale})">
+        <div class="stage ${light}" style="transform:scale(${this.scale})">
           <img src=${wallImage} alt="" />
           <div class="fan" style="background-image:url(${grilleImage})"><div class="slats"><div class="blades" style="background-image:url(${bladesImage})"></div></div></div>
           <div class="cable ${m.charger.car ? "on" : ""}" style="background-image:url(${cableImage})"></div>
@@ -269,7 +278,14 @@ export class UtilityRoomCard extends LitElement {
           ${this.renderAreas(t)} ${this.renderLabels(m, t, f)}
         </div>
       </div>
-      ${this.narrow ? this.renderRows(m, t, f) : nothing}
+    </ha-card>`;
+  }
+
+  /** Portrait stage, below it the values that have no place in the picture. */
+  private renderPhone(light: string, stage: TemplateResult, rows: TemplateResult | typeof nothing = nothing): TemplateResult {
+    const h = PHONE_H[this.view];
+    return html`<ha-card @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.view !== "wall" && this.show("wall")}>
+      <div class="fit" style="width:${PHONE_W * this.scale}px;height:${h * this.scale}px"><div class="stage phone ${light}" style="--h:${h}px;transform:scale(${this.scale})">${stage}</div></div>${rows}
     </ha-card>`;
   }
 
@@ -455,31 +471,9 @@ export class UtilityRoomCard extends LitElement {
     const names: Record<AreaName, string> = { solar: t("solar"), inverter: t("inverter"), battery: t("battery"), backup: t("backup"), grid: t("grid"), house: t("house"), wallbox: t("wallbox"), heat_pump: t("heat_pump"), water: t("water"), water_meter: t("water_today") };
     const ids = this.entities();
     return html`${(Object.keys(AREAS) as AreaName[]).filter((a) => ids[a]).map((a) => {
-      const [x, y, w, h] = AREAS[a];
+      const [x, y, w, h] = (this.narrow ? PHONE_AREAS : AREAS)[a];
       return html`<button class="area" data-area=${a} aria-label=${names[a]} style="left:${x}px;top:${y}px;width:${w}px;height:${h}px" @click=${() => this.open(a)}></button>`;
     })}`;
-  }
-
-  private renderRows(m: Model, t: T, f: Format): TemplateResult {
-    const x = this.texts(m, t, f);
-    const ids = this.entities();
-    const hp = m.heatPump;
-    const rows: Array<[string, string, string, AreaName]> = [];
-    const add = (name: string, sub: string, v: Value, area: AreaName, text?: string) => v !== undefined && rows.push([name, sub, text ?? f.p(v), area]);
-    add(t("solar"), "", m.pv, "solar");
-    add(t("battery"), x.battery, m.soc, "battery", `${f.n(m.soc)} %`);
-    add(t("grid"), x.grid, m.grid, "grid", m.gridDown ? t("no_grid") : undefined);
-    add(t("house"), x.house, m.house, "house");
-    add(t("heat_pump"), x.mode, hp.power, "heat_pump");
-    add(t("water"), "", hp.water, "water", `${f.n(hp.water, 1)} °C`);
-    add(t("wallbox"), m.wallbox === undefined || m.charger.state === "charging" ? "" : this.chargerText(m, t, f), m.wallbox, "wallbox");
-    if (m.water) add(t("water_today"), m.water.meter === null ? t("meter_lost") : "", m.water.today, "water_meter", `${f.n(m.water.today)} l`);
-    if (x.reserve) rows.push([t("backup"), "", x.reserve, "backup"]);
-    return html`<div class="rows">
-      <header><h2>${this.config!.title ?? t("title")}</h2><div class="state" style="--c:var(--${m.state === "ok" ? "export" : "bad"})"><i></i>${this.stateText(m, t)}</div></header>
-      <p>${this.sentence(m, t, f)}</p>
-      ${rows.map(([name, sub, value, area]) => html`<button ?disabled=${!ids[area]} @click=${() => this.open(area)}><span>${name}${sub ? html`<small>${sub}</small>` : nothing}</span><b>${value}</b></button>`)}
-    </div>`;
   }
 
   /** Is there anything to show in this detail view? */
@@ -500,7 +494,7 @@ export class UtilityRoomCard extends LitElement {
   private async show(view: View): Promise<void> {
     this.view = view;
     await this.updateComplete;
-    const target = view === "wall" ? `.area[data-area="${this.opener}"]` : this.narrow ? ".rows .back" : ".back";
+    const target = view === "wall" ? `.area[data-area="${this.opener}"]` : ".back";
     this.renderRoot.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
   }
 

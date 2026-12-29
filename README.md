@@ -4,7 +4,7 @@ Your energy system as a live, rendered utility room for [Home Assistant](https:/
 
 Solar panels, inverter, battery, backup switch, grid meter, distribution board, wall box and heat pump hang on one wall. Power flows as light through the conduits, the battery shows its level, the heat pump fan turns while it runs. No photos, no cartoon house: every device is a neutral 3D render.
 
-> **Status: 0.3.** The wall and the detail views of heat pump and wallbox work as a card for one fixed set of devices. Tiles for phones and a wall you can put together yourself come later.
+> **Status: 0.6.** The wall and the detail views of heat pump and wallbox work as a card for one fixed set of devices, in landscape and in portrait. A wall you can put together yourself comes later.
 
 ## Installation
 
@@ -55,7 +55,7 @@ The heat pump detail draws one fixed plant: tank with heating coil, buffer tank,
 
 The wallbox detail also shows where the power comes from. The rest of the house counts first: the car gets what is left of the sun, then battery power, and whatever is missing comes from the grid. The cost of a session is its energy at the grid price of the energy dashboard, so it is an upper limit if you charge with solar power.
 
-Tap a device to open its history; heat pump and wallbox open a detail view, where most values lead to their history. The card speaks German and English and follows the language of your profile. In a narrow column the picture stays on top and the values move into a list below.
+Tap a device to open its history; heat pump and wallbox open a detail view, where most values lead to their history. The card speaks German and English and follows the language of your profile. In a narrow column (below 620 px, for example on a phone) the card shows a portrait wall instead, with portrait detail views; values without a place in those pictures follow as a list below. The portrait wall leaves out the single consumers.
 
 ## Development
 
@@ -86,16 +86,20 @@ Then open `prototypes/dist/wall.html` in a browser. The buttons at the top switc
 
 ## How the images are made
 
-`render/RT.java` is a small path tracer without dependencies. It models all scenes in code (`render/Car.java` holds the car), so there are no third-party images or 3D models. `bash render/render.sh` renders everything again (Java 17 or newer, a few minutes).
+`render/RT.java` is a small path tracer without dependencies. It models all scenes in code (`render/Car.java` holds the car), without third-party images or 3D models. The one exception is the car in the portrait wallbox view, see below. `bash render/render.sh` renders everything again (Java 17 or newer, a few minutes).
 
 Values, light and fan movement are drawn on top of the still image in the browser.
+
+### Photo credit
+
+The car in `assets/phone-wallbox.jpg` comes from the photo [Volkswagen ID.7 Tourer GTX Auto Zuerich 2024 DSC 6560](https://commons.wikimedia.org/wiki/File:Volkswagen_ID.7_Tourer_GTX_Auto_Zuerich_2024_DSC_6560.jpg) by Alexander-93, licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Changes: cut out, paint recoloured, badge and plate made neutral, reflections toned down, placed in the rendered garage (`render/car_photo.py`). This one image is under CC BY-SA 4.0 as well, everything else under the license of this repository. The project is not affiliated with the manufacturer.
 
 ## Roadmap
 
 1. **0.1** The wall as a card for one fixed set of devices, every entity configurable (done)
 2. **0.2** Wallbox detail with car on tap (done)
 3. **0.3** Heat pump detail on tap (done)
-4. Tiles on phones
+4. **0.6** Portrait wall and detail views for phones (done)
 5. One image per device, so you can build the wall from the devices you own
 
 ## License

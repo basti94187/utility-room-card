@@ -3,11 +3,10 @@
 import { html, nothing, svg, type TemplateResult } from "lit";
 import carImage from "../assets/wallbox.jpg";
 import freeImage from "../assets/wallbox-free.jpg";
-import { back, badge, field, rowList, value, type DetailContext, type Row } from "./detail";
+import { back, badge, field, value, type DetailContext } from "./detail";
 import type { LineState } from "./flow";
 import type { Format, T } from "./i18n";
 import { isPureSun, type Charger, type ChargerState, type Model, type Value } from "./model";
-import type { CardConfig } from "./types";
 import { COLORS, type Clamp, type ColorName } from "./wall";
 
 // Points from the renderer (assets/wallbox.jpg) in stage pixels.
@@ -19,7 +18,7 @@ export const WALLBOX_CLAMPS: Clamp[] = [[488, 192.6, false], [763.3, 192.6, fals
 
 export const CHARGER_COLOR: Record<ChargerState, ColorName | undefined> = { charging: "load", done: "export", plugged: "solar", fault: "bad", lost: "bad", free: undefined };
 
-const ICON = {
+export const ICON = {
   bolt: "M11 21h-1l1-7H7.5c-.6 0-.6-.3-.4-.7C8.5 11.1 10.4 7.6 13 3h1l-1 7h3.5c.5 0 .6.3.5.6L11 21z",
   check: "M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z",
   alert: "M11 5h2v9h-2zM11 16.5h2V19h-2z",
@@ -44,13 +43,13 @@ export function chargerSentence(m: Model, t: T): string {
   return t(({ fault: "w_fault", lost: "w_lost", done: "w_done", plugged: "w_plugged", free: "w_free" } as const)[c.state]);
 }
 
-function stateName(c: Charger, t: T): string {
+export function stateName(c: Charger, t: T): string {
   if (c.state === "fault") return c.faultText || t("fault");
   if (c.state === "free" && !c.plugKnown) return t("ready_long");
   return t(({ charging: "charging_now", lost: "no_values", done: "done", plugged: "plugged_long", free: "free_long" } as const)[c.state]);
 }
 
-function readyText(c: Charger, t: T, f: Format): string {
+export function readyText(c: Charger, t: T, f: Format): string {
   if (c.state === "charging") return c.ready ? t(c.ready.estimated ? "ready_about" : "ready_at", f.time(c.ready.at)) : "";
   return typeof c.soc !== "number" || typeof c.target !== "number" ? "" : c.soc >= c.target ? t("reached") : t("open");
 }
@@ -96,19 +95,19 @@ function light(m: Model): TemplateResult {
   </svg>`;
 }
 
-const status = (c: Charger, t: T) => {
+export const chargerStatus = (c: Charger, t: T) => {
   const bad = c.state === "fault" || c.state === "lost";
   return badge(bad, c.state === "fault" ? t("fault") : c.state === "lost" ? t("no_values") : t("no_fault"));
 };
 
-function sources(c: Charger, t: T, f: Format): TemplateResult {
+export function sources(c: Charger, t: T, f: Format): TemplateResult {
   const names = { pv: t("solar"), battery: t("battery"), grid: t("grid") };
   const colors = { pv: "solar", battery: "battery", grid: "import" };
   return html`<div class="mix">${c.from.map((x) => html`<i style="background:var(--${colors[x.source]});flex:${x.share}"></i>`)}</div>
     <div class="sub">${c.from.map((x, i) => html`${i ? ", " : ""}${names[x.source]} <b>${f.pct(x.share)}</b>`)}</div>`;
 }
 
-const charged = (c: Charger, t: T, f: Format): Array<[string, string, string]> => {
+export const charged = (c: Charger, t: T, f: Format): Array<[string, string, string]> => {
   const kwh = (v: number, d = 1) => `${f.n(v, d)} kWh`;
   const out: Array<[string, string, string]> = [];
   if (c.charged.today !== undefined) out.push([t("charged_today"), kwh(c.charged.today), "wallbox_energy"]);
@@ -132,7 +131,7 @@ export function renderWallbox(m: Model, x: DetailContext): TemplateResult {
     <img class="car ${car ? "on" : ""}" src=${carImage} alt="" />
     ${light(m)}
     <canvas></canvas>
-    <div class="top">${back(x)}<h2>${t("wallbox")}</h2><p>${chargerSentence(m, t)}</p>${status(c, t)}</div>
+    <div class="top">${back(x)}<h2>${t("wallbox")}</h2><p>${chargerSentence(m, t)}</p>${chargerStatus(c, t)}</div>
     ${field(x, "wallbox_power", "left:26px;top:74px", t("charging_power"), value(n, unit, `font-size:52px;${on ? "color:var(--load)" : ""}`))}
     ${on && c.from.length
       ? html`<div class="label" style="left:300px;top:74px"><span class="name">${t("power_from")}</span>${sources(c, t, f)}</div>`
@@ -150,23 +149,4 @@ export function renderWallbox(m: Model, x: DetailContext): TemplateResult {
     ${!car || c.range === undefined ? nothing : field(x, "car_range", "left:1190px;top:236px", t("range"), value(f.n(c.range), "km", "line-height:1.74"))}
     ${!car || c.target === undefined ? nothing : field(x, "car_target", "left:1370px;top:236px", t("target"), html`${value(f.n(c.target), "%", "line-height:1.74")}<span class="sub">${readyText(c, t, f)}</span>`)}
     ${stats.length ? html`<div class="today">${stats.map(([k, v]) => html`<div>${k}<b>${v}</b></div>`)}</div>` : nothing}`;
-}
-
-/** Narrow cards: the same values as a list below the picture. */
-export function renderWallboxRows(m: Model, x: DetailContext): TemplateResult {
-  const { t, f } = x;
-  const c = m.charger;
-  const rows: Row[] = [[t("charging_power"), stateName(c, t), f.p(m.wallbox), "wallbox_power"]];
-  if (c.car && c.soc !== undefined) rows.push([t("car"), readyText(c, t, f), `${f.n(c.soc)} %`, "car_soc"]);
-  if (c.car && c.range !== undefined) rows.push([t("range"), "", `${f.n(c.range)} km`, "car_range"]);
-  if (c.car && c.target !== undefined) rows.push([t("target"), "", `${f.n(c.target)} %`, "car_target"]);
-  if (c.sessionEnergy !== undefined) rows.push([c.state === "free" ? t("last_session") : t("session"), c.sessionTime === undefined ? "" : `${duration(c.sessionTime)} h`, `${f.n(c.sessionEnergy, 1)} kWh`, "wallbox_session_energy"]);
-  c.phases.forEach((p, i) => rows.push([`L${i + 1}`, p.voltage === undefined ? "" : `${f.n(p.voltage)} V`, `${f.n(p.current, 1)} A`, `wallbox_current_${i + 1}` as keyof CardConfig]));
-  for (const [k, v, key] of charged(c, t, f)) rows.push([k, "", v, key as keyof CardConfig]);
-  return html`<div class="rows">
-    <header>${back(x)}<h2>${t("wallbox")}</h2>${status(c, t)}</header>
-    <p>${chargerSentence(m, t)}</p>
-    ${c.state === "charging" && c.from.length ? html`<div class="from">${t("power_from")}${sources(c, t, f)}</div>` : nothing}
-    ${rowList(x, rows)}
-  </div>`;
 }

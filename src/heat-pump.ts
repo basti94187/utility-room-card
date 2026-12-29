@@ -4,7 +4,7 @@ import { html, nothing, svg, type TemplateResult } from "lit";
 import image from "../assets/heat-pump.jpg";
 import blades from "../assets/heat-pump-fan-blades.png";
 import grille from "../assets/heat-pump-fan-grille.jpg";
-import { back, badge, field, rowList, value, type DetailContext, type Row } from "./detail";
+import { back, badge, field, value, type DetailContext, type Row } from "./detail";
 import { COLD, GAS, HEAT_PUMP_CLAMPS, HEAT_PUMP_LINES, HOT, LIQUID, RETURN, THIN, heatPumpLines, isLost, isRunning, type Pipe } from "./heat-pump-lines";
 import type { Format, T } from "./i18n";
 import { waterPath, type Model, type Value } from "./model";
@@ -21,7 +21,7 @@ export function heatPumpSentence(m: Model, t: T, f: Format): string {
   return hp.mode === "running" ? t("h_running") : "";
 }
 
-const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+export const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 function light(m: Model): TemplateResult {
   const lines = heatPumpLines(m);
@@ -66,25 +66,25 @@ function light(m: Model): TemplateResult {
   </svg>`;
 }
 
-const status = (m: Model, t: T) => badge(m.heatPump.mode === "fault" || isLost(m), m.heatPump.mode === "fault" ? t("fault") : isLost(m) ? t("no_values") : t("no_fault"));
+export const pumpStatus = (m: Model, t: T) => badge(m.heatPump.mode === "fault" || isLost(m), m.heatPump.mode === "fault" ? t("fault") : isLost(m) ? t("no_values") : t("no_fault"));
 
-function speed(m: Model, t: T, f: Format): string {
+export function speed(m: Model, t: T, f: Format): string {
   const { compressor, compressorUnit: u } = m.heating;
   const unit = /^rps$/i.test(u) ? t("rps") : /^(rpm|u\/min)$/i.test(u) ? t("rpm") : u;
   return `${f.n(compressor)} ${unit}`.trim();
 }
 
-const mixerText = (v: Value, t: T, f: Format) => (typeof v !== "number" ? "–" : v > 0 ? t("mixer_opens", f.n(v)) : v < 0 ? t("mixer_closes") : t("mixer_holds"));
+export const mixerText = (v: Value, t: T, f: Format) => (typeof v !== "number" ? "–" : v > 0 ? t("mixer_opens", f.n(v)) : v < 0 ? t("mixer_closes") : t("mixer_holds"));
 
 /** Temperatures of the refrigerant with their color. */
-const refrigerant = (m: Model, t: T) => ([
+export const refrigerant = (m: Model, t: T) => ([
   ["heat_pump_hot_gas_temperature", t("hot_gas"), m.heating.hotGas, GAS],
   ["heat_pump_liquid_temperature", t("liquid"), m.heating.liquid, LIQUID],
   ["heat_pump_expanded_temperature", t("expanded"), m.heating.expanded, COLD],
   ["heat_pump_suction_temperature", t("suction"), m.heating.suction, COLD],
 ] as const).filter(([, , v]) => v !== undefined);
 
-function daily(m: Model, x: DetailContext): Row[] {
+export function daily(m: Model, x: DetailContext): Row[] {
   const { t, f, config } = x;
   const h = m.heating;
   const kwh = (v: Value) => `${f.n(v, 1)} kWh`;
@@ -102,16 +102,19 @@ function daily(m: Model, x: DetailContext): Row[] {
   return out;
 }
 
-function circuitText(m: Model, t: T, f: Format): string {
+export function circuitText(m: Model, t: T, f: Format): string {
   const h = m.heating;
   if (m.heatPump.mode === "hot_water" && h.pump === false) return `${t("paused")}, ${t("paused_long")}`;
   return [typeof h.target === "number" ? t("setpoint", `${f.n(h.target, 1)} °C`) : "", typeof h.curve === "number" ? t("curve", f.n(h.curve, 1)) : ""].filter(Boolean).join(", ");
 }
 
-const tankText = (m: Model, t: T, f: Format) => {
+export const tankText = (m: Model, t: T, f: Format) => {
   const { target, mode } = m.heatPump;
   return typeof target !== "number" ? "" : t(mode === "hot_water" ? "tank_until" : "setpoint", `${f.n(target)} °C`);
 };
+
+/** Share of the longest bar. */
+export const barWidth = (m: Model, v: Value) => Math.max(0, Math.min(1, (v ?? 0) / Math.max(5000, m.heatPump.power ?? 0, m.heatPump.heat ?? 0)));
 
 export function renderHeatPump(m: Model, x: DetailContext): TemplateResult {
   const { t, f } = x;
@@ -122,8 +125,7 @@ export function renderHeatPump(m: Model, x: DetailContext): TemplateResult {
   const { path, circuit } = waterPath(m);
   const deg = (v: Value) => `${f.n(v, 1)} °C`;
   const color = (c: string, when = on) => (when ? `color:${c}` : "");
-  const most = Math.max(5000, hp.power ?? 0, hp.heat ?? 0);
-  const bar = (v: Value, c: string) => (v === undefined ? nothing : html`<i style="background:var(--${c});width:${Math.max(0, Math.min(1, (v ?? 0) / most)) * 400}px"></i>`);
+  const bar = (v: Value, c: string) => (v === undefined ? nothing : html`<i style="background:var(--${c});width:${barWidth(m, v) * 400}px"></i>`);
   const big = (key: "heat_pump_power" | "heat_pump_heat", name: string, v: Value, c: string) => (v === undefined ? nothing : field(x, key, "", name, value(...f.w(v), `font-size:36px;${color(`var(--${c})`)}`), "part"));
   const facts = [
     h.compressor === undefined ? nothing : field(x, "heat_pump_compressor_speed", "", t("compressor"), html`<b>${speed(m, t, f)}</b>`, "part"),
@@ -138,7 +140,7 @@ export function renderHeatPump(m: Model, x: DetailContext): TemplateResult {
     <div class="fan big" style="background-image:url(${grille})"><div class="slats"><div class="blades" style="background-image:url(${blades})"></div></div></div>
     ${light(m)}
     <canvas></canvas>
-    <div class="top">${back(x)}<h2>${t("heat_pump")}</h2><p>${heatPumpSentence(m, t, f)}</p>${status(m, t)}</div>
+    <div class="top">${back(x)}<h2>${t("heat_pump")}</h2><p>${heatPumpSentence(m, t, f)}</p>${pumpStatus(m, t)}</div>
     <div class="label" style="left:26px;top:74px">
       <div class="parts" style="gap:44px">
         ${big("heat_pump_power", t("electricity"), hp.power, "load")}${big("heat_pump_heat", cap(t("heat")), hp.heat, "heat")}
@@ -161,30 +163,4 @@ export function renderHeatPump(m: Model, x: DetailContext): TemplateResult {
       ${h.pump === undefined ? nothing : html`<div style="margin-top:4px">${field(x, "heating_pump", "", html`${t("pump")} <b>${h.pump === null ? "–" : t(h.pump ? "on" : "rod_off")}</b>`, "", "part")}</div>`}</div>`}
     ${hp.heating === undefined ? nothing : field(x, "heating_temperature", "left:1328px;top:212px", t("circuit"), html`${value(f.n(hp.heating, 1), "°C", `font-size:40px;${color("var(--heat)", circuit && on)}`)}<span class="sub">${sub}</span>`)}
     ${stats.length ? html`<div class="today">${stats.map(([k, , v]) => html`<div>${k}<b>${v}</b></div>`)}</div>` : nothing}`;
-}
-
-/** Narrow cards: the same values as a list below the picture. */
-export function renderHeatPumpRows(m: Model, x: DetailContext): TemplateResult {
-  const { t, f } = x;
-  const hp = m.heatPump;
-  const h = m.heating;
-  const deg = (v: Value) => `${f.n(v, 1)} °C`;
-  const rows: Row[] = [];
-  const add = (name: string, sub: string, v: Value, text: string, key: Row[3]) => v !== undefined && rows.push([name, sub, text, key]);
-  add(t("electricity"), "", hp.power, f.p(hp.power), "heat_pump_power");
-  add(cap(t("heat")), hp.cop === undefined ? "" : `${t("cop_now")} ${f.n(hp.cop, 1)}`, hp.heat, f.p(hp.heat), "heat_pump_heat");
-  add(t("circuit"), circuitText(m, t, f), hp.heating, deg(hp.heating), "heating_temperature");
-  add(cap(t("hot_water")), tankText(m, t, f), hp.water, deg(hp.water), "hot_water_temperature");
-  add(t("buffer"), "", h.buffer, deg(h.buffer), "buffer_temperature");
-  add(t("flow"), "", h.flow, deg(h.flow), "heat_pump_flow_temperature");
-  add(t("return_flow"), "", h.return, deg(h.return), "heat_pump_return_temperature");
-  add(t("flow_rate"), "", h.rate, `${f.n(h.rate)} l/h`, "heat_pump_flow_rate");
-  add(t("mixer"), "", h.mixer, mixerText(h.mixer, t, f), "heating_mixer");
-  if (h.pump !== undefined) rows.push([t("pump"), t("circuit"), h.pump === null ? "–" : t(h.pump ? "on" : "rod_off"), "heating_pump"]);
-  add(t("compressor"), "", h.compressor, speed(m, t, f), "heat_pump_compressor_speed");
-  add(t("fan"), "", hp.fan, `${f.n(hp.fan)} ${t("rpm")}`, "heat_pump_fan_speed");
-  add(t("air"), "", h.air, deg(h.air), "heat_pump_air_temperature");
-  for (const [key, name, v] of refrigerant(m, t)) rows.push([name, "", deg(v), key]);
-  rows.push(...daily(m, x));
-  return html`<div class="rows"><header>${back(x)}<h2>${t("heat_pump")}</h2>${status(m, t)}</header><p>${heatPumpSentence(m, t, f)}</p>${rowList(x, rows)}</div>`;
 }

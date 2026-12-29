@@ -12,6 +12,7 @@ fs.mkdirSync(out, { recursive: true });
 const pages = {
   "cards.html": { "/*ICONS*/{}": src("icons.json") },
   "wall.html": { "/*IMG*/": data("assets/wall.jpg"), "/*BASE*/": data("assets/wall-fan-grille.jpg"), "/*BLADE*/": data("assets/wall-fan-blades.png"), "/*CABLE*/": data("assets/wall-cable.jpg"), "/*WATER*/": data("assets/wall-water.jpg") },
+  "phone.html": { "/*IMG*/": data("assets/phone.jpg"), "/*BASE*/": data("assets/phone-fan-grille.jpg"), "/*BLADE*/": data("assets/wall-fan-blades.png") },
   "wallbox.html": { "/*IMG*/": data("assets/wallbox.jpg"), "/*FREE*/": data("assets/wallbox-free.jpg") },
   "heat-pump.html": { "/*IMG*/": data("assets/heat-pump.jpg"), "/*BASE*/": data("assets/heat-pump-fan-grille.jpg"), "/*BLADE*/": data("assets/heat-pump-fan-blades.png") },
 };

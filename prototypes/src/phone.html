@@ -1,0 +1,74 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Technikwand fürs Smartphone – Prototyp</title>
+<style>/*CSS*/
+#wrap{overflow:auto;display:flex;justify-content:center;align-items:flex-start;padding:16px}
+#phone{width:412px;flex:none;border:9px solid #26282d;border-radius:44px;overflow:hidden;background:#111;box-shadow:0 0 0 1px #3a3d44,0 20px 60px #0008}
+#bar{height:52px;display:flex;align-items:center;gap:18px;padding:0 20px;font-size:18px;color:#e4e6ea;background:#16181b}#bar svg{width:22px}
+#view{position:relative;overflow:hidden}
+#stage{width:390px;height:830px;overflow:hidden;font-size:12px}
+#img,svg.fx{position:absolute;inset:0;width:390px;height:830px}#img{transition:filter 1s}
+.l{position:absolute;white-space:nowrap;text-shadow:0 1px 6px rgba(0,0,0,.65)}.l.r{text-align:right}
+.nm{font-size:12px;line-height:15px;color:#ccd0d7}
+.v{font-size:25px;font-weight:400;letter-spacing:-.02em;line-height:1.12}.v small{font-size:.54em;color:#ccd0d7;letter-spacing:0}
+.s{font-size:11.5px;color:#bfc4cc;line-height:15.5px}.s b,.h b{color:var(--text);font-weight:500}
+.top{position:absolute;left:14px;right:14px;top:6px;text-shadow:0 1px 6px rgba(0,0,0,.6)}.top h1{margin:0;font-size:17px;line-height:20px;font-weight:600}.top p{margin:1px 0 0;color:#ccd0d7;font-size:12.5px;line-height:16px}.stt{position:absolute;right:0;top:2px;font-size:12.5px;display:flex;align-items:center;gap:7px}.stt i{width:8px;height:8px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c)}
+.h{font-size:11px;line-height:14px;color:#bfc4cc}.h b{display:block;font-size:12.5px;margin-bottom:5px}
+.ink{position:absolute;left:174px;top:665px;letter-spacing:-.02em;color:#1a1c20;font-size:9.1px;font-weight:500;line-height:12px;white-space:nowrap}.ink b{display:block;font-size:14.5px;line-height:17px;font-weight:500;letter-spacing:-.02em;color:#0e1013}.ink i{display:block;font-style:normal;font-size:9px;color:#8a3206;height:12px}.ink div{border-left:2px solid transparent;padding-left:3px;margin-bottom:5px}.ink .a{border-color:#e8651a}
+.pw{fill:none;stroke-linecap:round;stroke-linejoin:round}.halo{stroke:var(--c);stroke-width:10;filter:blur(5px)}.tube{stroke:color-mix(in srgb,var(--c) 78%,#15171b);stroke-width:3.5;stroke-linecap:butt}.hot{stroke:color-mix(in srgb,var(--c) 55%,#fff);stroke-width:1.2;stroke-linecap:butt}
+.pu{stroke:color-mix(in srgb,var(--c) 22%,#fff);stroke-linecap:butt;animation:pu var(--t) linear infinite}@keyframes pu{from{stroke-dashoffset:var(--l)}to{stroke-dashoffset:calc(var(--l) - var(--P))}}
+.fan{position:absolute;left:271px;top:692px;width:100px;height:100px;background:url(/*BASE*/) 0 0/100% 100%;clip-path:circle(39px at 49.75px 48.9px);transition:filter 1s}
+.fan div{position:absolute;inset:0;-webkit-mask:linear-gradient(transparent .8px,#000 1.3px calc(100% - 1.3px),transparent calc(100% - .8px)) 0 -2.9px/100% 5.893px;mask:linear-gradient(transparent .8px,#000 1.3px calc(100% - 1.3px),transparent calc(100% - .8px)) 0 -2.9px/100% 5.893px}
+.fan i{position:absolute;left:7.45px;top:6.6px;width:84.6px;height:84.6px;background:url(/*BLADE*/) 0 0/100% 100%;opacity:.6;animation:turn var(--t,5s) linear infinite paused}.fan.on i{animation-play-state:running}@keyframes turn{to{transform:rotate(360deg)}}
+.chg{animation:chg 2.4s ease-in-out infinite}@keyframes chg{0%,55%,100%{opacity:1}22%{opacity:.45}}
+.wwg{animation:wg 3s ease-in-out infinite}@keyframes wg{50%{opacity:.55}}
+@media(max-width:560px){body{height:auto}.proto{order:2;flex-wrap:nowrap;overflow-x:auto;padding:12px}.proto button{flex:none;min-height:40px}#wrap{padding:0;flex:none;overflow:visible}#phone{width:100%;border:0;border-radius:0;box-shadow:none}#bar{display:none}}
+@media(prefers-reduced-motion:reduce){.pu,.fan i,.chg,.wwg{animation:none}}
+</style></head><body><div class="proto" role="toolbar" aria-label="Prototyp-Steuerung"></div><div id="wrap"><div id="phone"><div id="bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>Technik</div><div id="view"><div id="stage"><img id="img" alt="Technikwand im Hochformat mit allen Geräten" src="/*IMG*/"><div class="fan" id="fan" aria-hidden="true"><div><i></i></div></div><svg class="fx" viewBox="0 0 390 830" id="fx" aria-hidden="true"></svg><div id="ui"></div></div></div></div></div>
+<script>/*JS*/
+document.querySelectorAll(".proto a").forEach(a=>a.remove());document.querySelector(".proto .sep").remove();
+function fit(){const v=$("view");K=v.clientWidth/390;$("stage").style.transform=`scale(${K})`;v.style.height=830*K+"px"}
+const W={l:193,m:482.193},CLAMP=[[145.4,308.3],[195,308.3],[61.3,382.2,1],[266.4,380,1],[325,514.5],[365.9,564,1],[365.6,618,1],[150.2,732,1]];
+function round(q,R=8.3){let d="M"+q[0];for(let i=1;i<q.length;i++){if(i===q.length-1){d+="L"+q[i];continue}const n=(a,b)=>{const l=Math.hypot(b[0]-a[0],b[1]-a[1]),k=Math.min(R,l);return[b[0]-(b[0]-a[0])/l*k,b[1]-(b[1]-a[1])/l*k]};d+=`L${n(q[i-1],q[i])}Q${q[i]} ${n(q[i+1],q[i])}`}return d}
+function render(){const c=withWB(withWP(CASES[cur])),r=calc(c),imp=c.grid>0,exp=c.grid<0,night=!(r.pv>5);
+ $("fan").className="fan"+(c.wp>20?" on":"");$("fan").style.setProperty("--t",Math.max(1.9,4-c.wp/790).toFixed(1)+"s");
+ $("fan").style.filter=$("img").style.filter=c.off?"brightness(.74) saturate(.9)":night?"brightness(.78) saturate(.92)":"none";
+ const line=(q,w,col,rev,dim=1,k=1)=>{if(w==null||Math.abs(w)<=5)return"";const a=Math.abs(w),P=Math.round(76-Math.min(32,a/140)),v=36+Math.sqrt(a)*.9,on=Math.min(1,.55+a/5000)*dim,pts=q.map(x=>[...x]);if(rev)pts.reverse();const d=round(pts);
+  return`<g style="--c:var(--${col});--P:${P}px;--t:${(P/v).toFixed(2)}s"><path class="pw halo" d="${d}" style="opacity:${(.36*on).toFixed(2)}"/><g mask="url(#cl)"><path class="pw tube" d="${d}" style="opacity:${(.62+.38*on).toFixed(2)};stroke-width:${3.5*k}"/><path class="pw hot" d="${d}" style="opacity:${(.5*on).toFixed(2)}"/>${[[34,3.2,.12],[27,3.1,.14],[21,3,.17],[15,2.8,.2],[10,2.5,.26],[6,2.2,.34],[3,1.8,.45]].map(([l,b,o])=>`<path class="pw pu" d="${d}" style="--l:${l}px;stroke-width:${b*k};stroke-dasharray:${l} ${P-l};opacity:${o*dim}"/>`).join("")}</g></g>`};
+ const src=r.pv>5?"pv":"batt";let s=`<defs><mask id="cl" maskUnits="userSpaceOnUse" x="0" y="0" width="390" height="830"><rect width="390" height="830" fill="#fff"/>${CLAMP.map(k=>k[2]?`<rect x="${k[0]-6}" y="${k[1]-1.6}" width="12" height="3.2"/>`:`<rect x="${k[0]-1.6}" y="${k[1]-6}" width="3.2" height="12"/>`).join("")}</mask></defs>`;
+ s+=line([[60.7,229.5],[60.8,268]],r.pv,"pv");s+=line([[61.2,355],[61.4,408]],c.batt,"batt",c.batt<0);s+=line([[106,308.3],[231,308.3]],r.ac,src);s+=line([[266.7,262],[266.8,210.5]],c.grid,exp?"export":"grid",imp);
+ s+=line([[266.5,352],[266.4,409]],r.house,"load");s+=line([[227,454.3],[205.1,454.3],[205.1,494]],c.wall,"load");
+ s+=line([[284.2,500],[284.1,514.5],[366.1,514.5],[365.2,669]],c.wp,"load");
+ s+=line([[254,721.6],[238,721.6]],c.heat,"heat",false,1,1.2);s+=line([[238,735.7],[254,735.7]],c.heat*.6,"cool",false,.6,1.2);
+ s+=line([[0,655.7],[9,655.7]],W.l?300:0,"water",false,.8,1.35)+line([[139.5,655.7],[150.1,655.7],[150.2,781]],W.l?300:0,"water",false,.8,1.35);
+ s+=`<rect x="116.500" y="668" width="16" height="28" rx="2.500" fill="var(--water)" opacity=".28" style="mix-blend-mode:screen;filter:blur(1px)"/><text x="75.500" y="652.800" text-anchor="middle" font-size="6.300" font-weight="500" letter-spacing=".25" fill="#f1f3f6">0482<tspan fill="#ff7468">193</tspan></text><text x="75.500" y="662" text-anchor="middle" font-size="5" fill="#33373d">m³</text><circle cx="75.500" cy="667.500" r="2.200" fill="#c8352b"/>`;
+ if(r.pv>5)s+=`<path d="M9 104H189V210H11Z" fill="#ffd54f" opacity=".04" style="mix-blend-mode:screen"/>`;
+ const led=(x,y,w,h,col,on=1)=>on?`<rect x="${x-w/2-2}" y="${y-h/2-2}" width="${w+4}" height="${h+4}" rx="3" fill="var(--${col})" opacity=".5" style="filter:blur(3px)"/><rect x="${x-w/2}" y="${y-h/2}" width="${w}" height="${h}" rx="1" fill="var(--${col})"/>`:"";
+ s+=led(59.8,288.7,19,2,c.bad?"bad":"export");s+=led(267.3,282.1,12,1.8,c.off?"bad":"export",!c.bad);
+ {const bot=[558.4,518.5,478.5],low=c.soc!=null&&c.soc<=15,col=low?"bad":"batt",n=c.soc==null?0:c.soc*.12;let q="";
+ for(let k=0;k<12;k++){const y=(bot[Math.floor(k/4)]-7.6-(k%4)*7.1).toFixed(1),a=Math.max(0,Math.min(1,n-k)),x=33.5,w=53;q+=`<rect x="${x}" y="${y}" width="${w}" height="5" rx="1.2" fill="#fff" opacity=".09"/>`;
+  if(a>.02)q+=`<rect ${Math.abs(c.batt)>5?`class="chg" style="animation-delay:${((c.batt>0?k:11-k)*.11).toFixed(2)}s"`:""} x="${x}" y="${y}" width="${(w*Math.max(a,.12)).toFixed(1)}" height="5" rx="1.2" fill="var(--${col})"/>`}
+  s+=`<g style="filter:drop-shadow(0 0 3px var(--${col}))">${q}</g>`}
+ if(c.wp>20)s+=`<g fill="none" stroke="var(--heat)"><circle cx="321.100" cy="741.800" r="41.200" stroke-width="5.500" opacity=".35" style="filter:blur(4px)"/><circle cx="321.100" cy="741.800" r="41.200" stroke-width="1.600" opacity=".9"/></g>`;
+ if(c.car!=null)s+=`<g fill="none" stroke="var(--${c.wall>5?"load":"pv"})"><circle cx="205.100" cy="517.900" r="5.400" stroke-width="4" opacity=".5" style="filter:blur(2.500px)"/><circle cx="205.100" cy="517.900" r="5.400" stroke-width="1.500"/></g>`;
+ if(c.off)s+=`<path d="M260 229l14 14M274 229l-14 14" stroke="#ff6b5e" stroke-width="2.800" stroke-linecap="round" style="filter:drop-shadow(0 0 5px #ff6b5e)"/>`;
+ if(c.bad)s+=["M60.700 229V268","M61.300 355V408","M106 308.300H231","M266.500 352V409"].map(d=>`<path class="pw" d="${d}" stroke="#ff6b5e" stroke-width="2.400" stroke-dasharray=".1 7"/>`).join("");
+ $("fx").innerHTML=s;
+ const B=(st,h,cl="")=>`<div class="l ${cl}" style="${st}">${h}</div>`,V=(v,col,on,sz)=>`<div class="v" style="${on?`color:var(--${col});`:""}${sz?`font-size:${sz}px`:""}">${v}</div>`,D=c.today,pc=x=>x==null?"–":f(x*100)+" %";
+ let o=`<div class="top"><h1>Energie</h1><p>${c.bad?"Wechselrichter-Werte fehlen":r.txt}</p><div class="stt" style="--c:var(--${r.ok?"export":"bad"})"><i></i>${r.state}</div></div>`;
+ o+=B("left:14px;top:57px",`<div class="nm">PV</div>${V(p(r.pv),"pv",r.pv>5)}`);
+ o+=B("left:100px;top:70px",`<div class="s">String 1 <b>${t(c.pv&&c.pv[0])}</b><br>String 2 <b>${t(c.pv&&c.pv[1])}</b></div>`);
+ o+=B("left:74px;top:219px",`<div class="s">Heute <b>${f(D[0],1)} kWh</b><br>Eigenverbrauch <b>${pc(D[1])}</b></div>`);
+ o+=B("left:230px;top:57px",`<div class="nm">Netz${c.off?"":exp?", Einspeisung":imp?", Bezug":""}</div>${c.off?V("Kein Netz","bad",1,22):V(p(c.grid),exp?"export":"grid",exp||imp)}`);
+ o+=B("left:314px;top:106px",`Bezug heute<b>${f(D[3],1)} kWh</b>Kosten<b>${f(D[5],2)} €</b>Einspeisung<b>${f(D[4],1)} kWh</b>`,"h");
+ o+=B("left:111px;top:263px",`<div class="nm">Wechselrichter</div>${V(p(r.ac),src,r.ac>5,21)}`);
+ o+=B("left:111px;top:316px",`<div class="s">${c.bad?'<b class="warn">Nicht erreichbar</b>':(c.off?"Inselbetrieb":r.ac>5?"am Netz":"bereit")+", 37 °C"}</div>`);
+ o+=B("left:305px;top:270px",`<div class="nm">Notstrom</div><div style="font-size:14.5px;line-height:17px;margin:2px 0 3px;${c.off?"color:var(--bad)":""}">${c.off?"Netz<br>getrennt":c.bad?"Status<br>unbekannt":"Netz<br>verbunden"}</div><div class="s ${r.run!=null&&r.run<.1?"warn":""}">${r.run==null?"":r.run<.1?"Keine Reserve":`Reserve ${f(r.run,r.run<10?1:0)} h`}</div>`);
+ o+=B("left:113px;top:418px",`<div class="nm">Speicher</div>${V(`${f(c.soc)}<small> %</small>`,"batt",Math.abs(c.batt)>5,32)}<div class="s">${c.batt==null?"Keine Werte":c.batt>5?`lädt <b>${t(c.batt)}</b>`:c.batt<-5?`entlädt <b>${t(c.batt)}</b>`:"Ruhe"}<br>${c.soc==null?"":c.soc<=MIN?'<b class="warn">am Minimum</b>':`${f(r.use,1)} kWh übrig`}</div>`);
+ const h=r.house,ss=r.src.filter(x=>h&&x[1]/h>.005),N={pv:"PV",batt:"Speicher",grid:"Netz"};
+ o+=B("left:307px;top:411px",`<div class="nm">Haus</div>${V(p(h),"load",h)}<div class="s">${h==null?"unvollständig":ss.length>1?ss.map(x=>`${N[x[0]]} ${f(x[1]/h*100)} %`).join("<br>"):"aus "+N[ss[0][0]]}<br>Autarkie <b>${pc(D[2])}</b></div>`);
+ o+=B("right:209px;top:523px",`<div class="nm">Wallbox</div><div class="s"><b style="${c.wall>5?"color:var(--load)":""}">${c.wall>5?t(c.wall):c.car!=null?"angesteckt":"frei"}</b>${c.car!=null?`<br>Auto <b>${c.car} %</b>`:""}</div>`,"r");
+ o+=B("right:34px;top:562px",`<div class="nm">Wärmepumpe</div>${r.aus?V("Aus"):V(p(c.wp),"heat",c.wp>5)}<div class="s">${c.bad?'<b class="warn">Störung</b>':r.aus?"in Bereitschaft":`<b>${t(c.heat)}</b> Wärme<br>COP ${f(r.cop,1)}, ${c.mode}`}<br>Außen <b>${f(c.out,1)} °C</b></div>`,"r");
+ o+=B("left:14px;top:705px",`<div class="nm">Wasser heute</div>${V(`${f(W.l)}<small> Liter</small>`,"water",1)}<div class="s">${f(W.l*.0042,2)} €</div>`);
+ o+=`<div class="ink"><div class="${r.hz?"a":""}">Heizkreis<b>${r.hz?"37,5":"28,1"} °C</b><i>${r.hz?"wird beheizt":""}</i></div><div class="${r.ww?"a":""}">Warmwasser<b>${r.ww?"49,2":"53,5"} °C</b><i>${r.ww?"lädt bis 54":""}</i></div></div>`;
+ $("ui").innerHTML=o}
+fit();pick(cur);
+</script></body></html>

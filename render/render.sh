@@ -4,10 +4,19 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p out
-javac -nowarn -d out RT.java Car.java Sym.java
+javac -nowarn -d out RT.java Car.java Sym.java Phone.java
 rt() { java -cp out "$@"; }
 A=../assets
 rt RT 1920 110 $A/wall.jpg .8 .92
+# Hochformat fürs Smartphone
+rt -Dscene=phone RT 1170 100 $A/phone.jpg .8 .95
+rt -Dscene=phone -Dblades=0 RT 1170 80 $A/phone-fan-grille.jpg .8 .95 0 813 2076 1113 2376
+rt -Dscene=phone -Dwater=0 RT 1170 60 $A/phone-dry.jpg .8 .95 0 0 1770 516 2415   # Ausschnitt ohne Hauswasserstation
+rt -Dscene=phoneev -Dq=.95 RT 1170 56 out/plug.jpg .8 .95   # Ladeplatz mit Kabel; das Auto (Foto, siehe car_photo.py) kommt danach hinein:
+# python car_photo.py <foto.jpg> $A/phone-wallbox.jpg
+rt -Dscene=phoneev -Dcar=0 -Dq=.84 RT 1170 50 $A/phone-wallbox-free.jpg .8 .95
+rt -Dscene=phonewp -Dq=.86 RT 1170 80 $A/phone-heat-pump.jpg .8 .95
+rt -Dscene=phonewp -Dblades=0 RT 1170 60 $A/phone-heat-pump-fan-grille.jpg .8 .95 0 52 2028 382 2358
 rt -Dscene=wp RT 1920 100 $A/heat-pump.jpg .8 .92
 # Ladeplatz mit und ohne Auto, dazu der Ausschnitt der Technikwand mit abgewickeltem Kabel
 rt -Xmx5g -Dscene=ev -Dhalf=true RT 3840 28 $A/wallbox.jpg .7 .95
