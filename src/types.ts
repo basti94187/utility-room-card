@@ -117,6 +117,10 @@ export interface CardConfig {
   /** Time when charging will be finished. Empty = estimated */
   car_ready?: string;
 
+  /** Water meter that only counts up. Empty = from the energy dashboard */
+  water_meter?: string;
+  show_water?: boolean;
+
   consumers?: Array<string | { entity: string; name?: string }>;
   exclude_consumers?: string[];
   consumers_count?: number;

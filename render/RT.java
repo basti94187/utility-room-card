@@ -144,7 +144,22 @@ public class RT{
   gland(BLACKM,STEEL,.57,1.27,z,0,-1,1);gland(BLACKM,STEEL,.015,1.27,z,0,1,1);gland(BLACKM,STEEL,1.13,1.27,z,0,1,1);gland(BLACKM,STEEL,.85,.94,z,1,-1,1);gland(BLACKM,STEEL,.85,.655,z,1,1,1);gland(BLACKM,STEEL,2.88,1.005,z,1,1,1);
   for(double yy:new double[]{.62,.50}){gland(STEEL,COPPER,1.91,yy,.30,0,1,1.05);gland(STEEL,COPPER,2.38,yy,.30,0,-1,1.05);}
   double[][] cl={{-1.6,2.57,0},{-.25,2.57,0},{.2,2.57,0},{1.5,2.57,0},{2.05,2.57,0},{-1.0,1.75,1},{.85,1.92,1},{.35,1.27,0},{.85,.8,1},{1.27,1.6,1},{1.75,1.92,0},{2.35,1.92,0},{2.88,1.45,1}};for(double[] c:cl)clamp(c[0],c[1],c[2]==1);
+  if(WATER)water();
  }
+ // Hauswasserstation unter den PV-Modulen: Absperrhahn, Wasseruhr, Filter, Rohr nach unten
+ static final boolean WATER="1".equals(System.getProperty("water"));static final int BLUE=30;
+ static void water(){double y=1.0,z=.13,r=.023,mx=-2.985,fx=-2.575,vx=-3.425,ex=-2.36;
+  pipe(STEEL,r,.075,v(-4.1,y,z),v(ex,y,z),v(ex,-.05,z));
+  box(STEEL,-3.60,y,z/2,.024,.090,z+.03,.004);box(STEEL,ex,.46,z/2,.090,.024,z+.03,.004);cylY(STEEL,ex,.008,z,.056,.008);cylY(STEEL,ex,.022,z,.036,.008);
+  // Hahn mit Hebel in Rohrrichtung (offen)
+  cap(BRASS,vx-.05,y,z,vx+.05,y,z,.043);for(int s=-1;s<=1;s+=2)box(BRASS,vx+s*.090,y,z,.038,.090,.090,.014);cylZ(BRASS,vx,y,z+.052,.025,.026);box(BLUE,vx+.060,y,z+.088,.20,.038,.016,.007);cylZ(STEEL,vx,y,z+.099,.014,.005);
+  // Wasseruhr: Messinggehäuse, blauer Ring, weißes Zifferblatt
+  for(int s=-1;s<=1;s+=2){box(BRASS,mx+s*.245,y,z,.044,.100,.100,.016);cap(BRASS,mx+s*.12,y,z,mx+s*.225,y,z,.040);}
+  cylZ(BRASS,mx,y,z,.172,.060);cylZ(BRASS,mx,y,z+.066,.184,.012);cylZ(BLUE,mx,y,z+.092,.194,.020);cylZ(WHITE,mx,y,z+.1065,.166,.0085);ring(BLUE,mx,y,z+.113,.180,.013);
+  box(DARK,mx,y+.045,z+.1155,.232,.062,.004,.004);
+  // Filter: Kopf und dunkle Glastasse
+  box(BRASS,fx-.106,y,z,.036,.092,.092,.014);box(BRASS,fx+.106,y,z,.036,.092,.092,.014);cylY(BRASS,fx,y+.005,z,.078,.058);cylY(DARK,fx,y+.082,z,.058,.020);cylY(BRASS,fx,y-.070,z,.087,.020);cylY(GLASS,fx,y-.215,z,.071,.126);cylY(STEEL,fx,y-.215,z,.0716,.004);cylY(BRASS,fx,y-.350,z,.046,.014);cylY(BRASS,fx,y-.376,z,.016,.016);
+  PT+=String.format(Locale.US,";q0 -3.75 %f %f;qh0 %f %f %f;qh1 %f %f %f;qm %f %f .245;qmR %f %f .245;qw %f %f .247;qwR %f %f .247;qmL %f %f .20;qmO %f %f .20;qf0 %f %f %f;qf1 %f %f %f;qg0 %f %f .19;qg1 %f %f .19;qe %f %f %f;qd %f .03 %f",y,z,vx-.11,y,z,vx+.11,y,z,mx,y,mx+.166,y,mx,y+.045,mx+.116,y+.076,mx-.267,y,mx+.267,y,fx-.124,y,z,fx+.124,y,z,fx,y-.09,fx,y-.341,ex,y,z,ex,z);}
  static void gland(int m1,int m2,double x,double y,double z,int ax,int dir,double k){ // Verschraubung: Mutter am Gerät, schmalere Hülse zur Leitung
   double a=.062*k,b=.048*k,l1=.026*k,l2=.030*k;for(int i=0;i<2;i++){double w=i==0?a:b,l=i==0?l1:l2,o=dir*(i==0?l1/2:l1+l2/2-.002);if(ax==0)box(i==0?m1:m2,x+o,y,z,l,w,w,.006*k);else box(i==0?m1:m2,x,y+o,z,w,l,w,.006*k);}}
  static double[] off(double[] m,double x,double y,double z){return new double[]{m[0]*x+m[1]*y+m[2]*z,m[3]*x+m[4]*y+m[5]*z,m[6]*x+m[7]*y+m[8]*z};}
@@ -190,7 +205,7 @@ public class RT{
  static double fbm(double x,double y){return .5*noise(x,y)+.27*noise(x*2.1+7,y*2.1+3)+.15*noise(x*4.3+1,y*4.3)+.08*noise(x*9.1,y*9.1);}
  // Material: r,g,b, Rauheit, F0, metallisch
  static void mat(H h,double[] m){switch(h.mat){
-  case WHITE:set(m,.74,.745,.74,.32,.045,0);break;case DARK:set(m,.020,.021,.023,.28,.045,0);break;case BLACKM:set(m,.012,.012,.013,.5,.04,0);break;case RUBBER:set(m,.02,.02,.02,.6,.035,0);break;case GREY:set(m,.42,.435,.44,.42,.04,0);break;case FRAME:set(m,.03,.03,.032,.3,.05,0);break;case BLADE:set(m,.34,.35,.365,.36,.04,0);break;
+  case BLUE:set(m,.022,.12,.36,.30,.045,0);break;case WHITE:set(m,.74,.745,.74,.32,.045,0);break;case DARK:set(m,.020,.021,.023,.28,.045,0);break;case BLACKM:set(m,.012,.012,.013,.5,.04,0);break;case RUBBER:set(m,.02,.02,.02,.6,.035,0);break;case GREY:set(m,.42,.435,.44,.42,.04,0);break;case FRAME:set(m,.03,.03,.032,.3,.05,0);break;case BLADE:set(m,.34,.35,.365,.36,.04,0);break;
   case STEEL:set(m,.52,.53,.54,.32,0,1);break;case COPPER:set(m,.86,.47,.30,.25,0,1);break;case BRASS:set(m,.80,.60,.28,.28,0,1);break;case GLASS:set(m,.05,.055,.06,.06,.06,0);break;case LCD:set(m,.30,.36,.30,.15,.05,0);break;
   case WALL:{double n=fbm(h.x*2.2,h.y*2.2),e=.004;double c=.098*(.86+.28*n);set(m,c*1.0,c*1.01,c*1.045,.75,.03,0);double s=38,a=fbm(h.x*s,h.y*s),bx=fbm((h.x+e)*s,h.y*s)-a,by=fbm(h.x*s,(h.y+e)*s)-a;bump(h,-bx*.55,-by*.55,0);break;}
   case FLOOR:{double n=fbm(h.x*1.3+4,h.z*1.3),k=fbm(h.x*9,h.z*9);double c=.075*(.75+.5*n);set(m,c,c*1.0,c*1.03,.20+.22*k,.05,0);break;}

@@ -3,8 +3,9 @@ import { customElement, property, query, state } from "lit/decorators.js";
 import wallImage from "../assets/wall.jpg";
 import bladesImage from "../assets/wall-fan-blades.png";
 import cableImage from "../assets/wall-cable.jpg";
+import waterImage from "../assets/wall-water.jpg";
 import grilleImage from "../assets/wall-fan-grille.jpg";
-import { NO_SOURCES, fetchCharged, fetchSources, fetchToday, type ChargedEnergy, type Sources } from "./energy";
+import { NO_SOURCES, fetchCharged, fetchSources, fetchToday, fetchWater, type ChargedEnergy, type Sources, type WaterUse } from "./energy";
 import type { DetailContext } from "./detail";
 import { FlowAnimation, type LineState } from "./flow";
 import { renderHeatPump, renderHeatPumpRows } from "./heat-pump";
@@ -36,6 +37,7 @@ export class UtilityRoomCard extends LitElement {
   @state() private sources: Sources = NO_SOURCES;
   @state() private today: Record<string, number> = {};
   @state() private charged: ChargedEnergy = {};
+  @state() private water: WaterUse = {};
   @state() private view: View = "wall";
   @state() private scale = 0;
   @state() private narrow = false;
@@ -64,7 +66,12 @@ export class UtilityRoomCard extends LitElement {
     if (!config || typeof config !== "object") throw new Error("Invalid configuration");
     if (config.consumers !== undefined && !Array.isArray(config.consumers)) throw new Error("consumers must be a list");
     if (config.wallbox_energy !== this.config?.wallbox_energy) this.charged = {};
+    const meter = this.waterId();
     this.config = config;
+    if (this.waterId() !== meter) {
+      this.water = {};
+      void this.loadWater();
+    }
     if (this.view !== "wall" && !this.detailOf(this.view)) this.view = "wall";
     if (config.wallbox_energy && this.hass) void this.loadCharged();
   }
@@ -127,6 +134,22 @@ export class UtilityRoomCard extends LitElement {
     } finally {
       this.loading = false;
     }
+    await this.loadWater();
+  }
+
+  private waterId(): string | undefined {
+    return this.config?.show_water === false ? undefined : this.config?.water_meter || this.sources.water;
+  }
+
+  private async loadWater(): Promise<void> {
+    const id = this.waterId();
+    if (!this.hass || !id) return;
+    try {
+      const water = await fetchWater(this.hass, id);
+      if (this.waterId() === id) this.water = water;
+    } catch {
+      // No statistics for this meter: the consumption of today stays empty.
+    }
   }
 
   private async loadCharged(): Promise<void> {
@@ -162,7 +185,7 @@ export class UtilityRoomCard extends LitElement {
     return [
       ...own,
       ...(c.consumers ?? []).map((x) => (typeof x === "string" ? x : x.entity)),
-      ...[s.gridPower, s.batteryPower, s.batterySoc, ...s.solarPower, ...s.consumers.map((x) => x.power), typeof s.price === "string" ? s.price : undefined].filter((x): x is string => !!x),
+      ...[s.gridPower, s.batteryPower, s.batterySoc, s.water, ...s.solarPower, ...s.consumers.map((x) => x.power), ...[s.price, s.waterPrice].map((x) => (typeof x === "string" ? x : undefined))].filter((x): x is string => !!x),
     ];
   }
 
@@ -221,7 +244,7 @@ export class UtilityRoomCard extends LitElement {
     const language = this.hass.locale?.language ?? this.hass.language;
     const t = translator(language);
     const f = formatter(language);
-    const m = (this.model = buildModel(this.hass, this.config, this.sources, this.today, this.charged));
+    const m = (this.model = buildModel(this.hass, this.config, this.sources, this.today, this.charged, Date.now(), this.water));
     if (this.view !== "wall") {
       const pump = this.view === "heat_pump";
       const idle = pump && !fanSeconds(m.heatPump);
@@ -238,6 +261,7 @@ export class UtilityRoomCard extends LitElement {
           <img src=${wallImage} alt="" />
           <div class="fan" style="background-image:url(${grilleImage})"><div class="slats"><div class="blades" style="background-image:url(${bladesImage})"></div></div></div>
           <div class="cable ${m.charger.car ? "on" : ""}" style="background-image:url(${cableImage})"></div>
+          ${m.water ? html`<div class="supply" style="background-image:url(${waterImage})"></div>` : nothing}
           ${this.renderLight(m)}
           <canvas></canvas>
           ${this.renderAreas(t)} ${this.renderLabels(m, t, f)}
@@ -294,8 +318,18 @@ export class UtilityRoomCard extends LitElement {
         <circle cx="1447" cy="708" r="76" fill="none" stroke=${COLORS.heat} stroke-width="2.5" opacity=".9"></circle>
       </g>
       <path class="warmth ${hp.mode === "hot_water" ? "on" : ""}" d="M1118 726H1214V798Q1214 801 1211 801H1121Q1118 801 1118 798Z" fill="url(#warm)"></path>
+      ${m.water ? this.renderMeter(m.water.meter) : nothing}
       ${m.gridDown ? svg`<path d="M1174 236l22 22M1196 236l-22 22" stroke=${COLORS.bad} stroke-width="4" stroke-linecap="round" style="filter:drop-shadow(0 0 7px ${COLORS.bad})"></path>` : nothing}
     </svg>`;
+  }
+
+  /** Dial of the water meter: counter with cubic metres in white and litres in red. */
+  private renderMeter(meter: Value): TemplateResult {
+    const [whole, litres] = typeof meter === "number" ? (Math.floor(meter * 1000 + 1e-6) / 1000).toFixed(3).split(".") : ["––––", "–––"];
+    return svg`<rect x="224" y="611" width="30" height="51" rx="4" fill=${COLORS.water} opacity=".26" style="mix-blend-mode:screen;filter:blur(1.5px)"></rect>
+      <text x="146" y="584.7" text-anchor="middle" font-size="11" font-weight="500" letter-spacing=".9" fill="#f1f3f6">${whole.padStart(4, "0")}<tspan fill="#ff7468">${litres}</tspan></text>
+      <text x="146" y="599" text-anchor="middle" font-size="8.5" font-weight="500" fill="#33373d">m³</text>
+      <path d="M146 603.3L147.3 607.2 151.4 606.4 148.6 609.5 151.4 612.6 147.3 611.8 146 615.7 144.7 611.8 140.6 612.6 143.4 609.5 140.6 606.4 144.7 607.2Z" fill="#c8352b"></path>`;
   }
 
   private sentence(m: Model, t: T, f: Format): string {
@@ -376,6 +410,10 @@ export class UtilityRoomCard extends LitElement {
         <div class="name">${t("battery")}</div>
         <div class="value" style="font-size:56px;${active(m.battery) ? "color:var(--battery)" : ""}">${f.n(m.soc)}<small> %</small></div>
         <div class="sub">${x.battery}<br />${x.atMin ? html`<b class="bad">${t("at_min")}</b>` : typeof m.usable === "number" ? t("usable", f.n(m.usable, 1), f.n(m.capacity)) : ""}</div></div>`}
+      ${m.water ? html`<div class="label" style="left:24px;top:436px">
+        <div class="name">${t("water_today")}</div>
+        <div class="value" style=${m.water.today ? "color:var(--water)" : ""}>${f.n(m.water.today)}<small> ${t("litres")}</small></div>
+        <div class="sub">${m.water.meter === null ? html`<b class="bad">${t("meter_lost")}</b>` : typeof m.water.cost === "number" ? `${f.n(m.water.cost, 2)} ${this.config!.currency ?? "€"}` : nothing}</div></div>` : nothing}
       ${m.house === undefined ? nothing : html`<div class="label right" style="right:694px;top:402px">
         <div class="name">${t("house")}</div>${big(m.house, "load", 46)}<div class="sub">${x.house}</div></div>`}
       ${rows.length ? html`<div class="consumers">${rows.map((r) => html`<button class=${active(r.power) ? "" : "idle"} ?disabled=${!r.entity} @click=${() => this.more(r.entity)}><span>${r.name}</span><b>${f.p(r.power)}</b></button>`)}</div>` : nothing}
@@ -409,11 +447,12 @@ export class UtilityRoomCard extends LitElement {
       wallbox: c.wallbox_power,
       heat_pump: c.heat_pump_power || c.heat_pump_mode,
       water: c.hot_water_temperature || c.heating_temperature,
+      water_meter: this.hass!.states[this.waterId() ?? ""] && this.waterId(),
     };
   }
 
   private renderAreas(t: T): TemplateResult {
-    const names: Record<AreaName, string> = { solar: t("solar"), inverter: t("inverter"), battery: t("battery"), backup: t("backup"), grid: t("grid"), house: t("house"), wallbox: t("wallbox"), heat_pump: t("heat_pump"), water: t("water") };
+    const names: Record<AreaName, string> = { solar: t("solar"), inverter: t("inverter"), battery: t("battery"), backup: t("backup"), grid: t("grid"), house: t("house"), wallbox: t("wallbox"), heat_pump: t("heat_pump"), water: t("water"), water_meter: t("water_today") };
     const ids = this.entities();
     return html`${(Object.keys(AREAS) as AreaName[]).filter((a) => ids[a]).map((a) => {
       const [x, y, w, h] = AREAS[a];
@@ -434,6 +473,7 @@ export class UtilityRoomCard extends LitElement {
     add(t("heat_pump"), x.mode, hp.power, "heat_pump");
     add(t("water"), "", hp.water, "water", `${f.n(hp.water, 1)} °C`);
     add(t("wallbox"), m.wallbox === undefined || m.charger.state === "charging" ? "" : this.chargerText(m, t, f), m.wallbox, "wallbox");
+    if (m.water) add(t("water_today"), m.water.meter === null ? t("meter_lost") : "", m.water.today, "water_meter", `${f.n(m.water.today)} l`);
     if (x.reserve) rows.push([t("backup"), "", x.reserve, "backup"]);
     return html`<div class="rows">
       <header><h2>${this.config!.title ?? t("title")}</h2><div class="state" style="--c:var(--${m.state === "ok" ? "export" : "bad"})"><i></i>${this.stateText(m, t)}</div></header>

@@ -12,6 +12,7 @@ export const COLORS = {
   load: "#6ec6ff",
   heat: "#ff9f5a",
   return: "#d98d6a",
+  water: "#4c9bff",
   bad: "#ff6b5e",
 } as const;
 export type ColorName = keyof typeof COLORS;
@@ -54,5 +55,6 @@ export const AREAS = {
   wallbox: [945, 655, 160, 130],
   heat_pump: [1240, 408, 330, 400],
   water: [1112, 510, 116, 295],
+  water_meter: [12, 430, 306, 385],
 } as const;
 export type AreaName = keyof typeof AREAS;

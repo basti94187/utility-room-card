@@ -20,6 +20,9 @@ export interface Sources {
   batterySoc?: string;
   batteryOut?: string;
   batteryIn?: string;
+  /** Water meter and its price */
+  water?: string;
+  waterPrice?: string | number;
   consumers: Consumer[];
 }
 
@@ -46,6 +49,9 @@ export function parsePrefs(prefs: any, hass: HomeAssistant): Sources {
     } else if (src.type === "solar") {
       if (src.stat_energy_from) out.solarEnergy.push(src.stat_energy_from);
       if (rate) out.solarPower.push(rate);
+    } else if (src.type === "water" && !out.water && src.stat_energy_from) {
+      out.water = src.stat_energy_from;
+      out.waterPrice = src.entity_energy_price ?? src.number_energy_price ?? undefined;
     }
   }
   for (const dev of prefs?.device_consumption ?? []) {
@@ -102,4 +108,28 @@ export async function fetchCharged(hass: HomeAssistant, id: string, now = new Da
   if (!rows?.length) return {};
   const add = (list: typeof rows) => list.reduce((a, r) => a + (r.change ?? 0), 0);
   return { today: add(rows.filter((r) => new Date(r.start).getTime() >= midnight)), month: add(rows) };
+}
+
+export interface WaterUse {
+  /** Litres since midnight, as far as the statistics reach */
+  today?: number;
+  /** Meter reading in litres at the end of the statistics */
+  meter?: number;
+}
+
+/** Water since midnight. Statistics are up to an hour behind, so the last reading comes along to add the rest. */
+export async function fetchWater(hass: HomeAssistant, id: string, now = new Date()): Promise<WaterUse> {
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const res = await hass.callWS<Record<string, Array<{ start: number | string; change?: number | null; state?: number | null }>>>({
+    type: "recorder/statistics_during_period",
+    start_time: new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7).toISOString(),
+    statistic_ids: [id],
+    period: "day",
+    types: ["change", "state"],
+    units: { volume: "L" },
+  });
+  const rows = res?.[id];
+  if (!rows?.length) return {};
+  const today = rows.filter((r) => new Date(r.start).getTime() >= midnight).reduce((a, r) => a + (r.change ?? 0), 0);
+  return { today, meter: rows[rows.length - 1].state ?? undefined };
 }

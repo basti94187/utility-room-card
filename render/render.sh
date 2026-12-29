@@ -13,6 +13,8 @@ rt -Dscene=wp RT 1920 100 $A/heat-pump.jpg .8 .92
 rt -Xmx5g -Dscene=ev -Dhalf=true RT 3840 28 $A/wallbox.jpg .7 .95
 rt -Xmx5g -Dscene=ev -Dcar=0 -Dhalf=true RT 3840 16 $A/wallbox-free.jpg .7 .95
 rt -Dcable=1 RT 1920 110 $A/wall-cable.jpg .8 .92 0 1060 740 1330 1080
+# Hauswasserstation unter den PV-Modulen, als Ausschnitt über der Technikwand
+rt -Dwater=1 RT 1920 110 $A/wall-water.jpg .8 .92 0 0 432 504 1080
 # Lüfter: leeres Gitter als Grund, Flügel einzeln (werden im Browser gedreht)
 rt -Dblades=0 RT 1920 80 $A/wall-fan-grille.jpg .8 .92 0 1640 754 1828 942
 rt -Dscene=wp -Dblades=0 RT 1920 80 $A/heat-pump-fan-grille.jpg .8 .92 0 50 674 298 922

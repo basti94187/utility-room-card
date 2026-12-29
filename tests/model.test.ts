@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { NO_SOURCES, fetchCharged, parsePrefs } from "../src/energy";
+import { NO_SOURCES, fetchCharged, fetchWater, parsePrefs } from "../src/energy";
 import { heatPumpLines } from "../src/heat-pump-lines";
 import { buildModel, chargerMix, fanSeconds, heatPumpMode, isFault, isGridDown, isPlugged, todayValues, waterPath } from "../src/model";
 import type { HomeAssistant } from "../src/types";
@@ -222,4 +222,30 @@ test("defrosting reverses the refrigerant and hides the COP", () => {
   assert.equal(fanSeconds(m.heatPump), 0);
   assert.equal(heatPumpLines(m).gas.power < 0, true);
   assert.equal(heatPumpLines(plant({ mode: "Bereitschaft", hp: 40 })).gas, undefined);
+});
+
+test("water: consumption of today, live rest, cost", async () => {
+  const src = parsePrefs({ energy_sources: [{ type: "water", stat_energy_from: "w", entity_energy_price: "price" }] }, hass({}));
+  assert.equal(src.water, "w");
+  const h = hass({ w: [482.193, "m³"], price: [4.2, "EUR/m³"] });
+  const w = buildModel(h, base, src, {}, {}, 0, { today: 150, meter: 482150 }).water!;
+  assert.equal(Math.round(w.today!), 193);
+  assert.equal(w.meter, 482.193);
+  assert.equal(w.cost!.toFixed(2), "0.81");
+  // A misread below the last value is no consumption, a silent meter keeps what the statistics know.
+  assert.equal(buildModel(hass({ w: [481.9, "m³"] }), base, src, {}, {}, 0, { today: 150, meter: 482150 }).water!.today, 150);
+  const lost = buildModel(hass({ w: ["unavailable", "m³"] }), base, src, {}, {}, 0, { today: 150, meter: 482150 }).water!;
+  assert.deepEqual([lost.today, lost.meter], [150, null]);
+  assert.equal(buildModel(h, base, src).water!.today, null);
+  assert.equal(buildModel(h, base, NO_SOURCES).water, undefined);
+  assert.equal(buildModel(h, { ...base, show_water: false }, src).water, undefined);
+});
+
+test("water: a new day starts at zero before the first statistics", async () => {
+  const now = new Date(2026, 0, 10, 0, 20);
+  const day = (d: number) => new Date(2026, 0, d).getTime();
+  const ws = (rows: unknown[]) => ({ states: {}, callWS: async () => ({ w: rows }) as never }) as HomeAssistant;
+  assert.deepEqual(await fetchWater(ws([{ start: day(9), change: 270, state: 482000 }]), "w", now), { today: 0, meter: 482000 });
+  assert.deepEqual(await fetchWater(ws([{ start: day(9), change: 270, state: 482000 }, { start: day(10), change: 12, state: 482012 }]), "w", now), { today: 12, meter: 482012 });
+  assert.deepEqual(await fetchWater(ws([]), "w", now), {});
 });

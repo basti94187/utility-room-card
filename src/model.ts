@@ -2,7 +2,7 @@
 //
 // undefined = not configured (the label is left out), null = configured but no value right now (shown as a dash).
 
-import type { ChargedEnergy, Sources } from "./energy";
+import type { ChargedEnergy, Sources, WaterUse } from "./energy";
 import type { CardConfig, HomeAssistant } from "./types";
 
 export type Value = number | null | undefined;
@@ -64,6 +64,15 @@ export interface Heating {
   waterHeat: Value;
 }
 
+/** Consumption only: a meter says nothing reliable about water running right now. */
+export interface Water {
+  /** Litres */
+  today: Value;
+  /** m³ */
+  meter: Value;
+  cost: Value;
+}
+
 export interface Item {
   name: string;
   power: Value;
@@ -107,6 +116,8 @@ export interface Model {
   consumers: Item[];
   others: { count: number; power: number } | undefined;
   unmeasured: Value;
+  /** undefined = no water meter */
+  water: Water | undefined;
   outdoor: Value;
   today: Today;
   state: "ok" | "outage" | "fault";
@@ -198,6 +209,23 @@ function litres(hass: HomeAssistant, id?: string): Value {
   if (typeof v !== "number") return v;
   const unit = String(hass.states[id!]?.attributes.unit_of_measurement ?? "").toLowerCase().replace("³", "3");
   return unit === "l/min" ? v * 60 : unit === "m3/h" ? v * 1000 : unit === "l/s" ? v * 3600 : v;
+}
+
+const LITRES: Record<string, number> = { l: 1, m3: 1000, gal: 3.785411784, ft3: 28.316846592, ccf: 2831.6846592 };
+const volumeUnit = (unit: unknown) => LITRES[String(unit ?? "").toLowerCase().replace("³", "3")];
+
+export function buildWater(hass: HomeAssistant, c: CardConfig, src: Sources, use: WaterUse): Water | undefined {
+  const id = c.water_meter || src.water;
+  if (!id || c.show_water === false) return undefined;
+  const v = num(hass, id);
+  const factor = volumeUnit(hass.states[id]?.attributes.unit_of_measurement);
+  const live = typeof v === "number" && factor ? v * factor : undefined;
+  // What the meter counted since the last statistics. Going backwards is a misread or a new meter, never consumption.
+  const rest = live !== undefined && use.meter !== undefined ? Math.max(0, live - use.meter) : 0;
+  const today = use.today === undefined ? null : use.today + rest;
+  const price = num(hass, src.waterPrice);
+  const per = typeof src.waterPrice === "string" ? volumeUnit(String(hass.states[src.waterPrice]?.attributes.unit_of_measurement ?? "").split("/")[1]) ?? 1000 : 1000;
+  return { today, meter: live === undefined ? null : live / 1000, cost: today !== null && typeof price === "number" ? (today * price) / per : undefined };
 }
 
 function isOn(state: string | null | undefined): boolean | null | undefined {
@@ -324,7 +352,7 @@ export function todayValues(v: Record<string, number>, s: Sources, price: Value)
   };
 }
 
-export function buildModel(hass: HomeAssistant, c: CardConfig, src: Sources, todayKWh: Record<string, number> = {}, charged: ChargedEnergy = {}, now = Date.now()): Model {
+export function buildModel(hass: HomeAssistant, c: CardConfig, src: Sources, todayKWh: Record<string, number> = {}, charged: ChargedEnergy = {}, now = Date.now(), waterUse: WaterUse = {}): Model {
   const pv = c.solar_power ? watts(hass, c.solar_power) : sum(src.solarPower.map((id) => watts(hass, id)));
   const strings = ([1, 2] as const)
     .map((n) => {
@@ -430,6 +458,7 @@ export function buildModel(hass: HomeAssistant, c: CardConfig, src: Sources, tod
     consumers,
     others: rest.length ? { count: rest.length, power: rest.reduce((a, x) => a + (x.power as number), 0) } : undefined,
     unmeasured,
+    water: buildWater(hass, c, src, waterUse),
     outdoor: num(hass, c.outdoor_temperature),
     today: todayValues(todayKWh, src, price),
     state: down ? "outage" : faults ? "fault" : "ok",

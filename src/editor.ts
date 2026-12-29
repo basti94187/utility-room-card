@@ -99,6 +99,10 @@ export const GROUPS: Group[] = [
     f("exclude_consumers", "Leave out", "Weglassen", { entity: { multiple: true, filter: { domain: "sensor", device_class: "power" } } }),
     f("consumers_count", "Shown one by one (the largest)", "Einzeln gezeigt (die größten)", { number: { min: 0, max: 5, mode: "slider" } }),
   ] },
+  { icon: "mdi:water-outline", en: "Water", de: "Wasser", fields: [
+    f("water_meter", "Water meter", "Wasserzähler", sensor("water"), { hintEn: "Empty = from the energy dashboard. A meter that only counts up.", hintDe: "Leer = aus dem Energie-Dashboard. Ein Zähler, der nur hochzählt." }),
+    f("show_water", "Show the water meter", "Wasseruhr zeigen", YES),
+  ] },
   { icon: "mdi:tune", en: "Display", de: "Anzeige", fields: [
     f("outdoor_temperature", "Outdoor temperature", "Außentemperatur", TEMP),
     f("show_today", "Show today's values", "Tageswerte zeigen", YES),
@@ -106,7 +110,7 @@ export const GROUPS: Group[] = [
   ] },
 ];
 
-const DEFAULTS: Record<string, unknown> = { grid_invert: false, battery_invert: false, show_today: true, consumers_count: 3 };
+const DEFAULTS: Record<string, unknown> = { grid_invert: false, battery_invert: false, show_today: true, show_water: true, consumers_count: 3 };
 const FIELDS = [f("title", "Title", "Titel", { text: {} }), ...GROUPS.flatMap((g) => g.fields)];
 
 export function toForm(config: CardConfig): Record<string, unknown> {

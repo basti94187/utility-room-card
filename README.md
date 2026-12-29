@@ -14,7 +14,7 @@ Solar panels, inverter, battery, backup switch, grid meter, distribution board, 
 
 ## Configuration
 
-Everything can be set in the visual editor. If your energy dashboard is set up, grid, solar, battery, consumers and today's values are filled in from there:
+Everything can be set in the visual editor. If your energy dashboard is set up, grid, solar, battery, water, consumers and today's values are filled in from there:
 
 ```yaml
 type: custom:utility-room-card
@@ -46,6 +46,7 @@ Everything you do not configure is left out of the labels; the device itself sta
 | `wallbox_current_1` … `_3`, `wallbox_voltage_1` … `_3`, `wallbox_max_current` | Phases, and the highest current in A (entity or number, default 16) |
 | `wallbox_session_energy`, `wallbox_session_duration`, `wallbox_energy`, `wallbox_temperature` | Current or last session, total meter (also gives today and this month), temperature |
 | `car_soc`, `car_range`, `car_target`, `car_capacity`, `car_ready` | Values of the car, if an integration provides them. `car_target` (%) and `car_capacity` (kWh) also take a number. The finishing time is estimated if `car_ready` is empty |
+| `water_meter`, `show_water` | Water meter that only counts up (from the energy dashboard if empty): meter reading, litres and cost of today. `show_water: false` hides it |
 | `consumers`, `exclude_consumers`, `consumers_count` | Own list instead of the energy dashboard, devices to leave out, how many are listed (default 3) |
 | `outdoor_temperature`, `show_today`, `currency` | Bottom row |
 

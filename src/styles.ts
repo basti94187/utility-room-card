@@ -3,7 +3,7 @@ import { css } from "lit";
 export const styles = css`
   :host {
     display: block;
-    --solar: #ffd54f; --import: #f06a7a; --export: #81c995; --battery: #b9a6f2; --load: #6ec6ff; --heat: #ff9f5a; --bad: #ff6b5e;
+    --solar: #ffd54f; --import: #f06a7a; --export: #81c995; --battery: #b9a6f2; --load: #6ec6ff; --heat: #ff9f5a; --water: #4c9bff; --bad: #ff6b5e;
     --text: #eef0f4; --text-2: #c3c7cf;
   }
   ha-card {
@@ -33,6 +33,11 @@ export const styles = css`
   .cable.on { opacity: 1; }
   .night .cable { filter: brightness(.78) saturate(.92); }
   .outage .cable { filter: brightness(.72) saturate(.9); }
+
+  /* Water station, laid over the empty wall */
+  .supply { position: absolute; left: 0; top: 360px; width: 420px; height: 540px; background-size: 100% 100%; transition: filter 1.2s; --m: linear-gradient(90deg, #000 calc(100% - 30px), transparent), linear-gradient(transparent, #000 30px); -webkit-mask: var(--m); -webkit-mask-composite: source-in; mask: var(--m); mask-composite: intersect; }
+  .night .supply { filter: brightness(.78) saturate(.92); }
+  .outage .supply { filter: brightness(.72) saturate(.9); }
 
   .stage { animation: enter .35s ease-out; }
   @keyframes enter { from { opacity: 0; } }

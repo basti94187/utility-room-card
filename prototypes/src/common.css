@@ -1,4 +1,4 @@
-:root{--bg:#0f1113;--text:#eef0f4;--text2:#9ba0aa;--line:rgba(255,255,255,.09);--pv:#ffd54f;--grid:#f06a7a;--export:#81c995;--batt:#b9a6f2;--load:#6ec6ff;--heat:#ff9f5a;--cool:#d98d6a;--bad:#ff6b5e}
+:root{--bg:#0f1113;--text:#eef0f4;--text2:#9ba0aa;--line:rgba(255,255,255,.09);--pv:#ffd54f;--grid:#f06a7a;--export:#81c995;--batt:#b9a6f2;--load:#6ec6ff;--water:#4c9bff;--heat:#ff9f5a;--cool:#d98d6a;--bad:#ff6b5e}
 *{box-sizing:border-box}html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--text);font-family:Roboto,"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;color-scheme:dark}
 .proto{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 14px;background:#191a1e;border-bottom:1px solid var(--line);font-size:13px;color:var(--text2)}
