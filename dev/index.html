@@ -26,6 +26,7 @@ const CASES = {
   "Sonne": { pv: 6200, u1: 330, i1: 10, u2: 360, i2: 8.05, batt: 2400, soc: 64, grid: -2450, hp: 420, heat: 1500, mode: "Heizung", fan: 370, a: 310, b: 120, c: 85, d: 95, wb: 0, out: 9.4 },
   "Winterabend": { pv: 0, u1: 0, i1: 0, u2: 0, i2: 0, batt: 0, soc: 5, grid: 1980, hp: 1150, heat: 3400, mode: "Heizung", fan: 520, a: 0, b: 95, c: 140, d: 180, wb: 0, out: -1.2 },
   "Speicher entlädt": { pv: 0, u1: 0, i1: 0, u2: 0, i2: 0, batt: -1890, soc: 58, grid: 0, hp: 1400, heat: 3900, mode: "Warmwasser", fan: 630, a: 0, b: 60, c: 130, d: 160, wb: 0, out: 6.1 },
+  "Abtauen": { pv: 300, u1: 260, i1: .6, u2: 300, i2: .5, batt: -900, soc: 44, grid: 200, hp: 900, heat: 0, mode: "Heizung", fan: 0, defrost: 1, a: 0, b: 60, c: 130, d: 160, wb: 0, out: 0.4 },
   "Auto lädt": { pv: 7400, u1: 340, i1: 11, u2: 370, i2: 9.9, batt: -1200, soc: 81, grid: 3450, hp: 40, heat: 0, mode: "Bereitschaft", fan: 0, a: 0, b: 110, c: 0, d: 90, wb: 11000, out: 17.8 },
   "Auto mit Sonne": { pv: 7400, u1: 340, i1: 11, u2: 370, i2: 9.9, batt: 300, soc: 81, grid: -900, hp: 40, heat: 0, mode: "Bereitschaft", fan: 0, a: 0, b: 110, c: 0, d: 90, wb: 4200, out: 17.8 },
   "Auto angesteckt": { pv: 0, u1: 0, i1: 0, u2: 0, i2: 0, batt: -700, soc: 58, grid: 0, hp: 40, heat: 0, mode: "Bereitschaft", fan: 0, a: 0, b: 60, c: 130, d: 160, wb: 3, car: 1, out: 6.1 },
@@ -35,6 +36,13 @@ const CASES = {
   "Störung": { pv: null, u1: null, i1: null, u2: null, i2: null, batt: null, soc: null, grid: 1240, hp: 0, heat: 0, mode: "Heizung", fan: 0, a: 640, b: 80, c: 90, d: 130, wb: 0, out: 4.2, fault: 1 },
 };
 const e = (id, v, unit, name) => [id, { entity_id: id, state: v === null ? "unavailable" : String(v), attributes: { unit_of_measurement: unit, friendly_name: name ?? id } }];
+const heating = (c) => {
+  const [flow, back, rate, gas, liquid, expanded, suction, buffer, pump, mixer, rps] = c.fault ? Array(11).fill(null) : c.defrost ? [30.2, 33.1, 1250, 6, 18, 12, 41, 32, "on", 0, 45]
+    : { Heizung: [38, 35.5, 1200, 47, 34, 4, 3, 36.4, "on", 20, 25], Warmwasser: [56, 51, 900, 66, 49, 8, 3, 34, "off", -100, 60] }[c.mode] ?? [32, 31.8, 1000, 24, 21, 14, 15, 31, "on", 0, 0];
+  return [e("sensor.flow", flow, "°C"), e("sensor.back", back, "°C"), e("sensor.rate", rate, "l/h"), e("sensor.gas", gas, "°C"), e("sensor.liquid", liquid, "°C"), e("sensor.expanded", expanded, "°C"), e("sensor.suction", suction, "°C"),
+    e("sensor.buffer", buffer, "°C"), e("binary_sensor.pump", pump), e("sensor.mixer", mixer, "%"), e("sensor.rps", rps, "rps"), e("binary_sensor.defrost", c.defrost ? "on" : "off"), e("sensor.air", c.out, "°C"), e("number.curve", 0.8), e("sensor.target", 38, "°C"),
+    e("sensor.bar", 1.8, "bar"), e("sensor.rod", 0.005, "kW"), e("sensor.he", 6000, "Wh"), e("sensor.hh", 24, "kWh"), e("sensor.we", 1500, "Wh"), e("sensor.wh", 4.2, "kWh")];
+};
 const make = (c, j = 0) => {
   const n = (v) => (v === null || v === 0 ? v : Math.round(v * (1 + j * (Math.random() - 0.5) * 0.08)));
   return {
@@ -44,7 +52,7 @@ const make = (c, j = 0) => {
       e("sensor.u1", c.u1, "V"), e("sensor.i1", c.i1, "A"), e("sensor.u2", c.u2, "V"), e("sensor.i2", c.i2, "A"),
       e("sensor.inv_alarm", c.pv === null ? null : "None"), e("sensor.inv_temp", c.pv === null ? null : 37, "°C"), e("sensor.on_grid", c.off ? "Off-grid" : c.pv === null ? null : "On-grid"),
       e("sensor.hp", n(c.hp), "W"), e("sensor.hp_heat", n(c.heat), "W"), e("sensor.hp_mode", c.mode), e("sensor.hp_fan", c.fan, "rpm"), e("binary_sensor.hp_fault", c.fault ? "on" : "off"),
-      e("sensor.circuit", c.mode === "Heizung" ? 37.5 : 28.1, "°C"), e("sensor.water", c.mode === "Warmwasser" ? 49.2 : 53.5, "°C"), e("number.water_target", 54, "°C"),
+      e("sensor.circuit", c.mode === "Heizung" ? 37.5 : 28.1, "°C"), ...heating(c), e("sensor.water", c.mode === "Warmwasser" ? 49.2 : 53.5, "°C"), e("number.water_target", 54, "°C"),
       e("sensor.wallbox", n(c.wb), "W"), e("binary_sensor.plugged", c.wb > 100 || c.car ? "on" : "off"), e("sensor.wb_error", c.wbf ?? "no_error"), e("sensor.wb_max", 16, "A"),
       ...[1, 2, 3].flatMap((i) => [e(`sensor.wb_i${i}`, (c.wb / 690 + (c.wb > 100 ? (i - 2) / 10 : 0)).toFixed(3), "A"), e(`sensor.wb_u${i}`, 230 + i, "V")]),
       e("sensor.wb_session", 18.43, "kWh"), e("sensor.wb_time", 6240, "s"), e("sensor.wb_total", 1480.3, "kWh"), e("sensor.wb_temp", 24.6, "°C"), e("sensor.car_soc", c.csoc ?? 62, "%"), e("sensor.car_range", 345, "km"), e("sensor.washer", n(c.a), "W"), e("sensor.desk", n(c.b), "W"), e("sensor.tv", n(c.c), "W"), e("sensor.pond", n(c.d), "W"), e("sensor.out", c.out, "°C"), e("number.limit", 5500, "W"), e("input_number.price", 0.3, "€/kWh"),
@@ -61,8 +69,10 @@ const FULL = { type: "custom:utility-room-card", battery_invert: true, battery_c
   heat_pump_power: "sensor.hp", heat_pump_heat: "sensor.hp_heat", heat_pump_mode: "sensor.hp_mode", heat_pump_fan_speed: "sensor.hp_fan", heat_pump_fault: "binary_sensor.hp_fault", heating_temperature: "sensor.circuit", hot_water_temperature: "sensor.water", hot_water_target: "number.water_target",
   wallbox_power: "sensor.wallbox", wallbox_plugged: "binary_sensor.plugged", wallbox_fault: "sensor.wb_error", wallbox_max_current: "sensor.wb_max", wallbox_session_energy: "sensor.wb_session", wallbox_session_duration: "sensor.wb_time", wallbox_energy: "sensor.wb_total", wallbox_temperature: "sensor.wb_temp",
   wallbox_current_1: "sensor.wb_i1", wallbox_current_2: "sensor.wb_i2", wallbox_current_3: "sensor.wb_i3", wallbox_voltage_1: "sensor.wb_u1", wallbox_voltage_2: "sensor.wb_u2", wallbox_voltage_3: "sensor.wb_u3", outdoor_temperature: "sensor.out" };
+const HEATING = { heat_pump_flow_temperature: "sensor.flow", heat_pump_return_temperature: "sensor.back", heat_pump_flow_rate: "sensor.rate", heat_pump_hot_gas_temperature: "sensor.gas", heat_pump_liquid_temperature: "sensor.liquid", heat_pump_expanded_temperature: "sensor.expanded", heat_pump_suction_temperature: "sensor.suction", heat_pump_air_temperature: "sensor.air", heat_pump_compressor_speed: "sensor.rps", heat_pump_defrost: "binary_sensor.defrost",
+  buffer_temperature: "sensor.buffer", heating_pump: "binary_sensor.pump", heating_mixer: "sensor.mixer", heating_target: "sensor.target", heating_curve: "number.curve", heating_pressure: "sensor.bar", heating_rod_power: "sensor.rod", heating_electricity_today: "sensor.he", heating_heat_today: "sensor.hh", hot_water_electricity_today: "sensor.we", hot_water_heat_today: "sensor.wh" };
 const CAR = { car_soc: "sensor.car_soc", car_range: "sensor.car_range", car_target: 80, car_capacity: 86 };
-const CONFIGS = { "Alles": { ...FULL, ...CAR }, "Ohne Autowerte": FULL, "Nur Ladeleistung": { type: FULL.type, wallbox_power: "sensor.wallbox" }, "Nur Energie-Dashboard": { type: FULL.type, battery_invert: true } };
+const CONFIGS = { "Alles": { ...FULL, ...HEATING, ...CAR }, "Ohne Autowerte": { ...FULL, ...HEATING }, "WP ohne Details": FULL, "Nur WP-Leistung": { type: FULL.type, heat_pump_power: "sensor.hp" }, "Nur Ladeleistung": { type: FULL.type, wallbox_power: "sensor.wallbox" }, "Nur Energie-Dashboard": { type: FULL.type, battery_invert: true } };
 
 let cur = "Sonne", lang = "de", conf = "Alles";
 const card = document.createElement("utility-room-card");

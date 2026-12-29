@@ -22,6 +22,13 @@ export const styles = css`
   .slats { position: absolute; inset: 0; --m: linear-gradient(transparent 1.5px, #000 2.4px calc(100% - 2.4px), transparent calc(100% - 1.5px)) 0 -18.19px / 100% 10.895px; -webkit-mask: var(--m); mask: var(--m); }
   .blades { position: absolute; left: -.06px; top: .61px; width: 156px; height: 156px; background-size: 100% 100%; opacity: .6; will-change: transform; }
 
+  .fan.big { left: 41.67px; top: 561.67px; width: 206.67px; height: 206.67px; clip-path: circle(100px); }
+  .big .slats { --m: linear-gradient(transparent 1.5px, #000 2.4px calc(100% - 2.4px), transparent calc(100% - 1.5px)) 0 -.06px / 100% 11.027px; }
+  .big .blades { left: -.84px; top: -.4px; width: 208px; height: 208px; }
+  .way { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .rise { mix-blend-mode: screen; animation: rise 3.2s ease-in infinite; }
+  @keyframes rise { 0% { transform: none; opacity: 0; } 25% { opacity: .75; } 100% { transform: translateY(-200px); opacity: 0; } }
+
   .cable { position: absolute; left: 883.33px; top: 616.67px; width: 225px; height: 283.33px; background-size: 100% 100%; opacity: 0; transition: opacity .8s, filter 1.2s; --m: linear-gradient(90deg, transparent, #000 10px calc(100% - 10px), transparent); -webkit-mask: var(--m); mask: var(--m); }
   .cable.on { opacity: 1; }
   .night .cable { filter: brightness(.78) saturate(.92); }
@@ -35,6 +42,18 @@ export const styles = css`
   @keyframes breathe { 50% { opacity: .45; } }
   .field { pointer-events: auto; text-align: left; line-height: inherit; border-radius: 10px; }
   .label > .name, .label > .value, .label > .sub { display: block; }
+  .label .mid { display: block; font-size: 20px; font-weight: 450; letter-spacing: -.01em; line-height: 1.25; }
+  .center { transform: translateX(-50%); text-align: center; }
+  .tank small { color: #fff; }
+  .parts { display: flex; }
+  .parts.small { gap: 22px; margin-top: 8px; }
+  .part .name, .part .value { display: block; }
+  .part b { font-size: 19px; font-weight: 450; letter-spacing: -.01em; }
+  .valve .name { font-size: 14.5px; line-height: 1.3; }
+  .valve .part b { font-size: 15.5px; font-weight: 500; color: var(--text); letter-spacing: 0; }
+  .parts.small .name { font-size: 13.5px; line-height: 1.3; }
+  .bars { width: 400px; margin-top: 12px; }
+  .bars i { display: block; height: 5px; margin-top: 5px; border-radius: 9px; transition: width .8s; }
   .screen { transform: translateX(-50%); font-weight: 500; }
   .mix { display: flex; gap: 3px; width: 430px; max-width: 100%; height: 7px; margin: 9px 0 7px; }
   .mix i { border-radius: 9px; }
@@ -108,5 +127,5 @@ export const styles = css`
   .rows small { display: block; color: var(--text-2); font-size: 12.5px; }
   .rows b { font-weight: 500; font-size: 17px; white-space: nowrap; }
 
-  @media (prefers-reduced-motion: reduce) { .charge, .breathe, .stage { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .charge, .breathe, .rise, .stage { animation: none; } .rise { opacity: 0; } }
 `;

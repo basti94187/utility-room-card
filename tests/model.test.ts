@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { NO_SOURCES, fetchCharged, parsePrefs } from "../src/energy";
-import { buildModel, chargerMix, fanSeconds, heatPumpMode, isFault, isGridDown, isPlugged, todayValues } from "../src/model";
+import { heatPumpLines } from "../src/heat-pump-lines";
+import { buildModel, chargerMix, fanSeconds, heatPumpMode, isFault, isGridDown, isPlugged, todayValues, waterPath } from "../src/model";
 import type { HomeAssistant } from "../src/types";
 
 const hass = (s: Record<string, string | number | [string | number, string]>): HomeAssistant => ({
@@ -188,4 +189,37 @@ test("charged today and this month", async () => {
   const h = { ...hass({}), callWS: async () => ({ k: [{ start: day(3), change: 10 }, { start: day(14), change: null }, { start: day(15), change: 4 }] }) as never };
   assert.deepEqual(await fetchCharged(h, "k", now), { today: 4, month: 14 });
   assert.deepEqual(await fetchCharged({ ...h, callWS: async () => ({}) as never }, "k", now), {});
+});
+
+const pump = { type: "x", heat_pump_power: "hp", heat_pump_heat: "heat", heat_pump_mode: "mode", heat_pump_flow_rate: "rate", heating_pump: "pump", buffer_temperature: "buffer", heating_temperature: "hc", heat_pump_defrost: "defrost" };
+const plant = (s: Record<string, string | number | [string | number, string]>, c = {}) => buildModel(hass({ hp: 600, heat: 2400, mode: "Heizung", rate: 1200, pump: "on", buffer: 36, hc: 38, defrost: "off", ...s }), { ...pump, ...c }, NO_SOURCES);
+
+test("heat pump detail: way of the water", () => {
+  assert.deepEqual(waterPath(plant({})), { path: "heating", circuit: true, mixing: false });
+  assert.deepEqual(waterPath(plant({ mode: "Warmwasser", pump: "off" })), { path: "hot_water", circuit: false, mixing: false });
+  assert.deepEqual(waterPath(plant({ mode: "Bereitschaft", hp: 40 })), { path: "heating", circuit: true, mixing: false });
+  assert.equal(waterPath(plant({ mode: "Bereitschaft", hp: 40, rate: 0 })).path, undefined);
+  assert.equal(waterPath(plant({ buffer: 45 })).mixing, true);
+  // Without entities nothing is made up: no flow in standby, no direction without a mode.
+  assert.deepEqual(waterPath(plant({ mode: "Bereitschaft", hp: 40 }, { heat_pump_flow_rate: undefined, heating_pump: undefined })), { path: undefined, circuit: false, mixing: false });
+  assert.equal(waterPath(plant({}, { heat_pump_mode: undefined })).path, "unknown");
+});
+
+test("heat pump detail: units and missing values", () => {
+  const m = plant({ rate: [20, "l/min"], e: [6379, "Wh"], rod: [0.005, "kW"], flow: "unavailable" }, { heating_electricity_today: "e", heating_rod_power: "rod", heat_pump_flow_temperature: "flow" });
+  assert.equal(m.heating.rate, 1200);
+  assert.equal(m.heating.heatingElectricity, 6.379);
+  assert.equal(m.heating.rod, 5);
+  assert.equal(m.heating.flow, null);
+  assert.equal(m.heating.return, undefined);
+  assert.equal(m.heating.pump, true);
+});
+
+test("defrosting reverses the refrigerant and hides the COP", () => {
+  assert.equal(heatPumpLines(plant({})).gas.power > 0, true);
+  const m = plant({ defrost: "on" });
+  assert.equal(m.heatPump.cop, undefined);
+  assert.equal(fanSeconds(m.heatPump), 0);
+  assert.equal(heatPumpLines(m).gas.power < 0, true);
+  assert.equal(heatPumpLines(plant({ mode: "Bereitschaft", hp: 40 })).gas, undefined);
 });

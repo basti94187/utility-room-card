@@ -5,18 +5,22 @@ import bladesImage from "../assets/wall-fan-blades.png";
 import cableImage from "../assets/wall-cable.jpg";
 import grilleImage from "../assets/wall-fan-grille.jpg";
 import { NO_SOURCES, fetchCharged, fetchSources, fetchToday, type ChargedEnergy, type Sources } from "./energy";
+import type { DetailContext } from "./detail";
 import { FlowAnimation, type LineState } from "./flow";
+import { renderHeatPump, renderHeatPumpRows } from "./heat-pump";
+import { HEAT_PUMP_CLAMPS, HEAT_PUMP_LINES, heatPumpLines } from "./heat-pump-lines";
 import { formatter, translator, type Format, type T } from "./i18n";
 import { IDLE_W, buildModel, fanSeconds, type Model, type Value } from "./model";
 import { styles } from "./styles";
 import { fireEvent, type CardConfig, type HomeAssistant } from "./types";
 import { AREAS, CLAMPS, COLORS, LINES, STAGE_H, STAGE_W, WINDOWS, type AreaName, type ColorName, type LineName } from "./wall";
-import { CHARGER_COLOR, WALLBOX_CLAMPS, WALLBOX_LINES, renderWallbox, renderWallboxRows, wallboxLines, type DetailContext } from "./wallbox";
+import { CHARGER_COLOR, WALLBOX_CLAMPS, WALLBOX_LINES, renderWallbox, renderWallboxRows, wallboxLines } from "./wallbox";
 
 export const CARD_TAG = "utility-room-card";
 const NARROW_PX = 620;
 const REFRESH_MS = 5 * 60_000;
 
+type View = "wall" | "wallbox" | "heat_pump";
 type Line = LineState & { name: LineName; colorName: ColorName };
 const active = (v: Value): v is number => typeof v === "number" && Math.abs(v) > IDLE_W;
 
@@ -32,13 +36,15 @@ export class UtilityRoomCard extends LitElement {
   @state() private sources: Sources = NO_SOURCES;
   @state() private today: Record<string, number> = {};
   @state() private charged: ChargedEnergy = {};
-  @state() private view: "wall" | "wallbox" = "wall";
+  @state() private view: View = "wall";
   @state() private scale = 0;
   @state() private narrow = false;
   @query("canvas") private canvas?: HTMLCanvasElement;
   @query(".blades") private blades?: HTMLElement;
 
   private onScreen = true;
+  /** Tap area that opened the detail view: gets the focus back */
+  private opener: AreaName = "wallbox";
 
   private flow?: FlowAnimation;
   private size?: ResizeObserver;
@@ -59,7 +65,7 @@ export class UtilityRoomCard extends LitElement {
     if (config.consumers !== undefined && !Array.isArray(config.consumers)) throw new Error("consumers must be a list");
     if (config.wallbox_energy !== this.config?.wallbox_energy) this.charged = {};
     this.config = config;
-    if (!config.wallbox_power) this.view = "wall";
+    if (this.view !== "wall" && !this.detailOf(this.view)) this.view = "wall";
     if (config.wallbox_energy && this.hass) void this.loadCharged();
   }
 
@@ -164,13 +170,19 @@ export class UtilityRoomCard extends LitElement {
     // Each view has its own canvas, so a change of view starts a new animation.
     if (this.canvas && this.flow?.canvas !== this.canvas) {
       this.flow?.setVisible(false);
-      this.flow = this.view === "wallbox" ? new FlowAnimation(this.canvas, WALLBOX_LINES, WALLBOX_CLAMPS) : new FlowAnimation(this.canvas, LINES, CLAMPS, this.blades);
+      this.flow = this.view === "wallbox" ? new FlowAnimation(this.canvas, WALLBOX_LINES, WALLBOX_CLAMPS)
+        : this.view === "heat_pump" ? new FlowAnimation(this.canvas, HEAT_PUMP_LINES, HEAT_PUMP_CLAMPS, this.blades)
+        : new FlowAnimation(this.canvas, LINES, CLAMPS, this.blades);
       this.flow.setVisible(this.onScreen);
       this.fit();
     }
     if (this.flow && this.model) {
       if (this.view === "wallbox") {
         this.flow.update(wallboxLines(this.model), 0);
+        return;
+      }
+      if (this.view === "heat_pump") {
+        this.flow.update(heatPumpLines(this.model), fanSeconds(this.model.heatPump));
         return;
       }
       const lines: Partial<Record<LineName, LineState>> = {};
@@ -210,11 +222,13 @@ export class UtilityRoomCard extends LitElement {
     const t = translator(language);
     const f = formatter(language);
     const m = (this.model = buildModel(this.hass, this.config, this.sources, this.today, this.charged));
-    if (this.view === "wallbox") {
+    if (this.view !== "wall") {
+      const pump = this.view === "heat_pump";
+      const idle = pump && !fanSeconds(m.heatPump);
       const context: DetailContext = { config: this.config, t, f, more: (id) => this.more(id), close: () => this.show("wall") };
       return html`<ha-card class=${this.narrow ? "narrow" : ""} @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.show("wall")}>
-        <div class="fit" style="width:${STAGE_W * this.scale}px;height:${STAGE_H * this.scale}px"><div class="stage" style="transform:scale(${this.scale})">${renderWallbox(m, context)}</div></div>
-        ${this.narrow ? renderWallboxRows(m, context) : nothing}
+        <div class="fit" style="width:${STAGE_W * this.scale}px;height:${STAGE_H * this.scale}px"><div class="stage ${idle ? "night" : ""}" style="transform:scale(${this.scale})">${pump ? renderHeatPump(m, context) : renderWallbox(m, context)}</div></div>
+        ${!this.narrow ? nothing : pump ? renderHeatPumpRows(m, context) : renderWallboxRows(m, context)}
       </ha-card>`;
     }
     const night = m.pv !== undefined && !active(m.pv);
@@ -309,7 +323,7 @@ export class UtilityRoomCard extends LitElement {
       house: m.house === null ? t("incomplete") : m.houseFrom.length ? `${t("from")} ${m.houseFrom.map((x) => names[x.source] + (m.houseFrom.length > 1 ? ` ${f.pct(x.share)}` : "")).join(", ")}` : "",
       reserve,
       noReserve: typeof m.reserve === "number" && m.reserve < 0.1,
-      mode: hp.mode ? modes[hp.mode] : "",
+      mode: hp.defrost && hp.mode && hp.mode !== "off" && hp.mode !== "fault" ? t("defrost") : hp.mode ? modes[hp.mode] : "",
     };
   }
 
@@ -403,7 +417,7 @@ export class UtilityRoomCard extends LitElement {
     const ids = this.entities();
     return html`${(Object.keys(AREAS) as AreaName[]).filter((a) => ids[a]).map((a) => {
       const [x, y, w, h] = AREAS[a];
-      return html`<button class="area" data-area=${a} aria-label=${names[a]} style="left:${x}px;top:${y}px;width:${w}px;height:${h}px" @click=${() => (a === "wallbox" ? this.show("wallbox") : this.more(ids[a]))}></button>`;
+      return html`<button class="area" data-area=${a} aria-label=${names[a]} style="left:${x}px;top:${y}px;width:${w}px;height:${h}px" @click=${() => this.open(a)}></button>`;
     })}`;
   }
 
@@ -411,28 +425,42 @@ export class UtilityRoomCard extends LitElement {
     const x = this.texts(m, t, f);
     const ids = this.entities();
     const hp = m.heatPump;
-    const rows: Array<[string, string, string, string | undefined]> = [];
-    const add = (name: string, sub: string, v: Value, id?: string, text?: string) => v !== undefined && rows.push([name, sub, text ?? f.p(v), id]);
-    add(t("solar"), "", m.pv, ids.solar);
-    add(t("battery"), x.battery, m.soc, ids.battery, `${f.n(m.soc)} %`);
-    add(t("grid"), x.grid, m.grid, ids.grid, m.gridDown ? t("no_grid") : undefined);
-    add(t("house"), x.house, m.house, ids.house);
-    add(t("heat_pump"), x.mode, hp.power, ids.heat_pump);
-    add(t("water"), "", hp.water, ids.water, `${f.n(hp.water, 1)} °C`);
-    add(t("wallbox"), m.wallbox === undefined || m.charger.state === "charging" ? "" : this.chargerText(m, t, f), m.wallbox, ids.wallbox);
-    if (x.reserve) rows.push([t("backup"), "", x.reserve, ids.backup]);
+    const rows: Array<[string, string, string, AreaName]> = [];
+    const add = (name: string, sub: string, v: Value, area: AreaName, text?: string) => v !== undefined && rows.push([name, sub, text ?? f.p(v), area]);
+    add(t("solar"), "", m.pv, "solar");
+    add(t("battery"), x.battery, m.soc, "battery", `${f.n(m.soc)} %`);
+    add(t("grid"), x.grid, m.grid, "grid", m.gridDown ? t("no_grid") : undefined);
+    add(t("house"), x.house, m.house, "house");
+    add(t("heat_pump"), x.mode, hp.power, "heat_pump");
+    add(t("water"), "", hp.water, "water", `${f.n(hp.water, 1)} °C`);
+    add(t("wallbox"), m.wallbox === undefined || m.charger.state === "charging" ? "" : this.chargerText(m, t, f), m.wallbox, "wallbox");
+    if (x.reserve) rows.push([t("backup"), "", x.reserve, "backup"]);
     return html`<div class="rows">
       <header><h2>${this.config!.title ?? t("title")}</h2><div class="state" style="--c:var(--${m.state === "ok" ? "export" : "bad"})"><i></i>${this.stateText(m, t)}</div></header>
       <p>${this.sentence(m, t, f)}</p>
-      ${rows.map(([name, sub, value, id]) => html`<button ?disabled=${!id} @click=${() => (id && id === ids.wallbox ? this.show("wallbox") : this.more(id))}><span>${name}${sub ? html`<small>${sub}</small>` : nothing}</span><b>${value}</b></button>`)}
+      ${rows.map(([name, sub, value, area]) => html`<button ?disabled=${!ids[area]} @click=${() => this.open(area)}><span>${name}${sub ? html`<small>${sub}</small>` : nothing}</span><b>${value}</b></button>`)}
     </div>`;
   }
 
+  /** Is there anything to show in this detail view? */
+  private detailOf(view: View): boolean {
+    const c = this.config;
+    return view === "wallbox" ? !!c?.wallbox_power : view === "heat_pump" && !!(c?.heat_pump_power || c?.heat_pump_mode);
+  }
+
+  private open(area: AreaName): void {
+    const view: View = area === "wallbox" ? "wallbox" : area === "heat_pump" || area === "water" ? "heat_pump" : "wall";
+    if (this.detailOf(view)) {
+      this.opener = area;
+      void this.show(view);
+    } else this.more(this.entities()[area]);
+  }
+
   /** Changes the view and moves the keyboard focus along. */
-  private async show(view: "wall" | "wallbox"): Promise<void> {
+  private async show(view: View): Promise<void> {
     this.view = view;
     await this.updateComplete;
-    const target = view === "wallbox" ? (this.narrow ? ".rows .back" : ".back") : `.area[data-area="wallbox"]`;
+    const target = view === "wall" ? `.area[data-area="${this.opener}"]` : this.narrow ? ".rows .back" : ".back";
     this.renderRoot.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
   }
 

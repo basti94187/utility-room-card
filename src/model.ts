@@ -37,6 +37,33 @@ export interface Charger {
   ready?: { at: Date; estimated: boolean };
 }
 
+/** What the heat pump detail shows beyond the wall. */
+export interface Heating {
+  compressor: Value;
+  compressorUnit: string;
+  flow: Value;
+  return: Value;
+  /** l/h */
+  rate: Value;
+  air: Value;
+  hotGas: Value;
+  liquid: Value;
+  expanded: Value;
+  suction: Value;
+  buffer: Value;
+  target: Value;
+  curve: Value;
+  /** Is the pump of the heating circuit running? undefined = no entity */
+  pump: boolean | null | undefined;
+  mixer: Value;
+  pressure: Value;
+  rod: Value;
+  heatingElectricity: Value;
+  heatingHeat: Value;
+  waterElectricity: Value;
+  waterHeat: Value;
+}
+
 export interface Item {
   name: string;
   power: Value;
@@ -73,7 +100,8 @@ export interface Model {
   houseFrom: Mix;
   /** Hours the battery alone lasts at the current consumption */
   reserve: Value;
-  heatPump: { power: Value; heat: Value; cop: Value; mode?: HeatPumpMode; fan: Value; heating: Value; water: Value; target: Value };
+  heatPump: { power: Value; heat: Value; cop: Value; mode?: HeatPumpMode; defrost: boolean; fan: Value; heating: Value; water: Value; target: Value };
+  heating: Heating;
   wallbox: Value;
   charger: Charger;
   consumers: Item[];
@@ -162,6 +190,60 @@ function minutes(hass: HomeAssistant, id?: string): Value {
   if (!Number.isFinite(v)) return null;
   const unit = hass.states[id!]?.attributes.unit_of_measurement;
   return unit === "h" ? v * 60 : unit === "d" ? v * 1440 : unit === "min" ? v : v / 60;
+}
+
+/** Litres per hour. */
+function litres(hass: HomeAssistant, id?: string): Value {
+  const v = num(hass, id);
+  if (typeof v !== "number") return v;
+  const unit = String(hass.states[id!]?.attributes.unit_of_measurement ?? "").toLowerCase().replace("³", "3");
+  return unit === "l/min" ? v * 60 : unit === "m3/h" ? v * 1000 : unit === "l/s" ? v * 3600 : v;
+}
+
+function isOn(state: string | null | undefined): boolean | null | undefined {
+  if (state === null || state === undefined) return state;
+  const v = Number(state);
+  return Number.isFinite(v) ? v > 0 : !/^(off|false|no|aus|nein|idle|standby|stopped)$/i.test(state.trim());
+}
+
+function buildHeating(hass: HomeAssistant, c: CardConfig): Heating {
+  return {
+    compressor: num(hass, c.heat_pump_compressor_speed),
+    compressorUnit: String(hass.states[c.heat_pump_compressor_speed ?? ""]?.attributes.unit_of_measurement ?? ""),
+    flow: num(hass, c.heat_pump_flow_temperature),
+    return: num(hass, c.heat_pump_return_temperature),
+    rate: litres(hass, c.heat_pump_flow_rate),
+    air: num(hass, c.heat_pump_air_temperature),
+    hotGas: num(hass, c.heat_pump_hot_gas_temperature),
+    liquid: num(hass, c.heat_pump_liquid_temperature),
+    expanded: num(hass, c.heat_pump_expanded_temperature),
+    suction: num(hass, c.heat_pump_suction_temperature),
+    buffer: num(hass, c.buffer_temperature),
+    target: num(hass, c.heating_target),
+    curve: num(hass, c.heating_curve),
+    pump: isOn(raw(hass, c.heating_pump)),
+    mixer: num(hass, c.heating_mixer),
+    pressure: num(hass, c.heating_pressure),
+    rod: watts(hass, c.heating_rod_power),
+    heatingElectricity: kwh(hass, c.heating_electricity_today),
+    heatingHeat: kwh(hass, c.heating_heat_today),
+    waterElectricity: kwh(hass, c.hot_water_electricity_today),
+    waterHeat: kwh(hass, c.hot_water_heat_today),
+  };
+}
+
+export type WaterPath = "heating" | "hot_water" | "unknown" | undefined;
+
+/** Which way does the water of the heat pump take, and is the heating circuit moving? Nothing is assumed without a reason. */
+export function waterPath(m: Pick<Model, "heatPump" | "heating">): { path: WaterPath; circuit: boolean; mixing: boolean } {
+  const { mode } = m.heatPump;
+  const h = m.heating;
+  const moving = typeof h.rate === "number" ? h.rate > 20 : mode === "heating" || mode === "hot_water" || mode === "running";
+  const path: WaterPath = !moving ? undefined : mode === "hot_water" ? "hot_water" : mode === "heating" || mode === "off" ? "heating" : "unknown";
+  const circuit = h.pump ?? mode === "heating";
+  const heating = m.heatPump.heating;
+  // Return water is mixed in when the circuit is cooler than the buffer it is fed from.
+  return { path, circuit, mixing: circuit && typeof h.buffer === "number" && typeof heating === "number" && h.buffer > heating + 1 };
 }
 
 export function isPlugged(state: string | null | undefined): boolean | null | undefined {
@@ -286,7 +368,9 @@ export function buildModel(hass: HomeAssistant, c: CardConfig, src: Sources, tod
   const hpFault = isFault(raw(hass, c.heat_pump_fault));
   const hpPower = watts(hass, c.heat_pump_power);
   const heat = watts(hass, c.heat_pump_heat);
-  const mode = heatPumpMode(raw(hass, c.heat_pump_mode), hpPower, hpFault);
+  const modeText = raw(hass, c.heat_pump_mode);
+  const mode = heatPumpMode(modeText, hpPower, hpFault);
+  const defrost = !hpFault && ((isOn(raw(hass, c.heat_pump_defrost)) ?? false) || /defrost|abtau|enteis/i.test(modeText ?? ""));
   const running = mode === "heating" || mode === "hot_water" || mode === "running";
   const wallbox = watts(hass, c.wallbox_power);
   const price = num(hass, src.price);
@@ -332,13 +416,15 @@ export function buildModel(hass: HomeAssistant, c: CardConfig, src: Sources, tod
     heatPump: {
       power: hpPower,
       heat,
-      cop: running && typeof heat === "number" && typeof hpPower === "number" && hpPower > 0 ? heat / hpPower : undefined,
+      cop: running && !defrost && typeof heat === "number" && typeof hpPower === "number" && hpPower > 0 ? heat / hpPower : undefined,
       mode,
+      defrost,
       fan: num(hass, c.heat_pump_fan_speed),
       heating: num(hass, c.heating_temperature),
       water: num(hass, c.hot_water_temperature),
       target: num(hass, c.hot_water_target),
     },
+    heating: buildHeating(hass, c),
     wallbox,
     charger,
     consumers,
@@ -355,5 +441,6 @@ export function buildModel(hass: HomeAssistant, c: CardConfig, src: Sources, tod
 export function fanSeconds(m: Model["heatPump"]): number {
   if (m.mode === "off" || m.mode === "fault" || m.mode === undefined) return 0;
   if (typeof m.fan === "number") return m.fan > 20 ? Math.max(1.6, Math.min(8, 1330 / m.fan)) : 0;
+  if (m.defrost) return 0;
   return typeof m.power === "number" ? Math.max(1.9, 4 - m.power / 790) : 0;
 }

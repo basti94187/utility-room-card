@@ -3,6 +3,7 @@
 import { html, nothing, svg, type TemplateResult } from "lit";
 import carImage from "../assets/wallbox.jpg";
 import freeImage from "../assets/wallbox-free.jpg";
+import { back, badge, field, rowList, value, type DetailContext, type Row } from "./detail";
 import type { LineState } from "./flow";
 import type { Format, T } from "./i18n";
 import { isPureSun, type Charger, type ChargerState, type Model, type Value } from "./model";
@@ -23,15 +24,6 @@ const ICON = {
   check: "M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z",
   alert: "M11 5h2v9h-2zM11 16.5h2V19h-2z",
 };
-
-export interface DetailContext {
-  config: CardConfig;
-  t: T;
-  f: Format;
-  /** Opens the history of an entity */
-  more: (entity?: string) => void;
-  close: () => void;
-}
 
 export function wallboxLines(m: Model): Record<string, LineState> {
   if (m.charger.state !== "charging") return {};
@@ -104,10 +96,9 @@ function light(m: Model): TemplateResult {
   </svg>`;
 }
 
-const back = (x: DetailContext) => html`<button class="back" aria-label=${x.t("back")} @click=${x.close}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z" fill="currentColor"></path></svg></button>`;
 const status = (c: Charger, t: T) => {
   const bad = c.state === "fault" || c.state === "lost";
-  return html`<div class="state" style="--c:var(--${bad ? "bad" : "export"})"><i></i>${c.state === "fault" ? t("fault") : c.state === "lost" ? t("no_values") : t("no_fault")}</div>`;
+  return badge(bad, c.state === "fault" ? t("fault") : c.state === "lost" ? t("no_values") : t("no_fault"));
 };
 
 function sources(c: Charger, t: T, f: Format): TemplateResult {
@@ -132,12 +123,6 @@ export function renderWallbox(m: Model, x: DetailContext): TemplateResult {
   const c = m.charger;
   const on = c.state === "charging";
   const [n, unit] = f.w(m.wallbox);
-  // Every value opens the history of its entity.
-  const field = (key: keyof CardConfig, style: string, name: string, body: unknown) => {
-    const id = x.config[key];
-    return typeof id === "string" ? html`<button class="label field" style=${style} @click=${() => x.more(id)}><span class="name">${name}</span>${body}</button>` : html`<div class="label" style=${style}><span class="name">${name}</span>${body}</div>`;
-  };
-  const value = (text: string, u: string, style = "") => html`<span class="value" style=${style}>${text}<small> ${u}</small></span>`;
   const session = c.state === "free" ? t("last_session") : t("session");
   const stats = charged(c, t, f);
   const car = c.car;
@@ -148,30 +133,30 @@ export function renderWallbox(m: Model, x: DetailContext): TemplateResult {
     ${light(m)}
     <canvas></canvas>
     <div class="top">${back(x)}<h2>${t("wallbox")}</h2><p>${chargerSentence(m, t)}</p>${status(c, t)}</div>
-    ${field("wallbox_power", "left:26px;top:74px", t("charging_power"), value(n, unit, `font-size:52px;${on ? "color:var(--load)" : ""}`))}
+    ${field(x, "wallbox_power", "left:26px;top:74px", t("charging_power"), value(n, unit, `font-size:52px;${on ? "color:var(--load)" : ""}`))}
     ${on && c.from.length
       ? html`<div class="label" style="left:300px;top:74px"><span class="name">${t("power_from")}</span>${sources(c, t, f)}</div>`
       : html`<div class="label" style="left:300px;top:74px"><span class="name">${t("status")}</span><span class="value ${c.state === "fault" || c.state === "lost" ? "bad" : ""}" style="font-size:27px;line-height:1.5">${stateName(c, t)}</span></div>`}
-    ${c.sessionEnergy === undefined ? nothing : field("wallbox_session_energy", "left:860px;top:74px", session, value(f.n(c.sessionEnergy, 1), "kWh"))}
-    ${c.sessionTime === undefined ? nothing : field("wallbox_session_duration", "left:1100px;top:74px", t("duration"), value(duration(c.sessionTime), "h"))}
+    ${c.sessionEnergy === undefined ? nothing : field(x, "wallbox_session_energy", "left:860px;top:74px", session, value(f.n(c.sessionEnergy, 1), "kWh"))}
+    ${c.sessionTime === undefined ? nothing : field(x, "wallbox_session_duration", "left:1100px;top:74px", t("duration"), value(duration(c.sessionTime), "h"))}
     ${typeof c.sessionCost !== "number" ? nothing : html`<div class="label" style="left:1300px;top:74px"><span class="name">${t("grid_price")}</span>${value(f.n(c.sessionCost, 2), x.config.currency ?? "€")}</div>`}
-    ${!c.phases.length ? nothing : field("wallbox_current_1", "left:350px;top:236px", t("phases"), html`<span class="phases">${c.phases.map((p, i) => html`<span>L${i + 1}</span>
+    ${!c.phases.length ? nothing : field(x, "wallbox_current_1", "left:350px;top:236px", t("phases"), html`<span class="phases">${c.phases.map((p, i) => html`<span>L${i + 1}</span>
         <i><u style="width:${Math.min(100, ((p.current ?? 0) / c.maxCurrent) * 100)}%"></u></i>
         <b>${p.current === undefined ? "" : `${f.n(p.current, 1)} A`}</b><span class="right">${p.voltage === undefined ? "" : `${f.n(p.voltage)} V`}</span>`)}</span>
         <span class="sub">${t("max_current", f.n(c.maxCurrent))}</span>`)}
     ${show ? html`<div class="label screen" style="left:239.8px;top:506px;color:${on ? "var(--load)" : "#9ba0aa"}">${show}</div>` : nothing}
-    ${!car || c.soc === undefined ? nothing : field("car_soc", "left:1010px;top:236px", t("car"), html`${value(f.n(c.soc), "%", `font-size:60px;${on ? "color:var(--load)" : c.state === "done" ? "color:var(--export)" : ""}`)}
+    ${!car || c.soc === undefined ? nothing : field(x, "car_soc", "left:1010px;top:236px", t("car"), html`${value(f.n(c.soc), "%", `font-size:60px;${on ? "color:var(--load)" : c.state === "done" ? "color:var(--export)" : ""}`)}
         ${typeof c.soc === "number" && typeof c.capacity === "number" ? html`<span class="sub">${t("of_capacity", f.n((c.soc / 100) * c.capacity, 1), f.n(c.capacity))}</span>` : nothing}`)}
-    ${!car || c.range === undefined ? nothing : field("car_range", "left:1190px;top:236px", t("range"), value(f.n(c.range), "km", "line-height:1.74"))}
-    ${!car || c.target === undefined ? nothing : field("car_target", "left:1370px;top:236px", t("target"), html`${value(f.n(c.target), "%", "line-height:1.74")}<span class="sub">${readyText(c, t, f)}</span>`)}
+    ${!car || c.range === undefined ? nothing : field(x, "car_range", "left:1190px;top:236px", t("range"), value(f.n(c.range), "km", "line-height:1.74"))}
+    ${!car || c.target === undefined ? nothing : field(x, "car_target", "left:1370px;top:236px", t("target"), html`${value(f.n(c.target), "%", "line-height:1.74")}<span class="sub">${readyText(c, t, f)}</span>`)}
     ${stats.length ? html`<div class="today">${stats.map(([k, v]) => html`<div>${k}<b>${v}</b></div>`)}</div>` : nothing}`;
 }
 
 /** Narrow cards: the same values as a list below the picture. */
 export function renderWallboxRows(m: Model, x: DetailContext): TemplateResult {
-  const { t, f, config } = x;
+  const { t, f } = x;
   const c = m.charger;
-  const rows: Array<[string, string, string, keyof CardConfig]> = [[t("charging_power"), stateName(c, t), f.p(m.wallbox), "wallbox_power"]];
+  const rows: Row[] = [[t("charging_power"), stateName(c, t), f.p(m.wallbox), "wallbox_power"]];
   if (c.car && c.soc !== undefined) rows.push([t("car"), readyText(c, t, f), `${f.n(c.soc)} %`, "car_soc"]);
   if (c.car && c.range !== undefined) rows.push([t("range"), "", `${f.n(c.range)} km`, "car_range"]);
   if (c.car && c.target !== undefined) rows.push([t("target"), "", `${f.n(c.target)} %`, "car_target"]);
@@ -182,9 +167,6 @@ export function renderWallboxRows(m: Model, x: DetailContext): TemplateResult {
     <header>${back(x)}<h2>${t("wallbox")}</h2>${status(c, t)}</header>
     <p>${chargerSentence(m, t)}</p>
     ${c.state === "charging" && c.from.length ? html`<div class="from">${t("power_from")}${sources(c, t, f)}</div>` : nothing}
-    ${rows.map(([name, sub, v, key]) => {
-      const id = config[key];
-      return html`<button ?disabled=${typeof id !== "string"} @click=${() => x.more(id as string)}><span>${name}${sub ? html`<small>${sub}</small>` : nothing}</span><b>${v}</b></button>`;
-    })}
+    ${rowList(x, rows)}
   </div>`;
 }

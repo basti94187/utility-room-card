@@ -4,7 +4,7 @@ Your energy system as a live, rendered utility room for [Home Assistant](https:/
 
 Solar panels, inverter, battery, backup switch, grid meter, distribution board, wall box and heat pump hang on one wall. Power flows as light through the conduits, the battery shows its level, the heat pump fan turns while it runs. No photos, no cartoon house: every device is a neutral 3D render.
 
-> **Status: 0.2.** The wall and the wallbox detail work as a card for one fixed set of devices. Tiles for phones, the heat pump detail and a wall you can put together yourself come later.
+> **Status: 0.3.** The wall and the detail views of heat pump and wallbox work as a card for one fixed set of devices. Tiles for phones and a wall you can put together yourself come later.
 
 ## Installation
 
@@ -35,6 +35,12 @@ Everything you do not configure is left out of the labels; the device itself sta
 | `house_power` | House consumption. Calculated from grid, solar and battery if empty |
 | `heat_pump_power`, `heat_pump_heat`, `heat_pump_mode`, `heat_pump_fault`, `heat_pump_fan_speed` | Heat pump: electrical power, heat output, operating mode (text), fault, fan speed in rpm |
 | `heating_temperature`, `hot_water_temperature`, `hot_water_target` | Temperatures on the indoor unit |
+| `heat_pump_flow_temperature`, `heat_pump_return_temperature`, `heat_pump_flow_rate` | Detail view: water through the heat pump (l/h, l/min or m³/h) |
+| `heat_pump_compressor_speed`, `heat_pump_air_temperature`, `heat_pump_defrost` | Detail view: compressor speed, air inlet, is it defrosting |
+| `heat_pump_hot_gas_temperature`, `heat_pump_liquid_temperature`, `heat_pump_expanded_temperature`, `heat_pump_suction_temperature` | Detail view: refrigerant after compressor, condenser and expansion valve, and before the compressor |
+| `buffer_temperature`, `heating_pump`, `heating_mixer`, `heating_target`, `heating_curve` | Detail view: buffer tank and heating circuit. The mixer is its movement in % (positive = opens, negative = closes) |
+| `heating_pressure`, `heating_rod_power` | Detail view: water pressure, heating rod (off below 50 W) |
+| `heating_electricity_today`, `heating_heat_today`, `hot_water_electricity_today`, `hot_water_heat_today` | Detail view: energy today |
 | `wallbox_power` | Wallbox. A tap opens its detail view |
 | `wallbox_plugged`, `wallbox_status`, `wallbox_fault` | Is a car plugged in (without it the car is only shown while charging), charging status as text ("finished" is recognised), fault or error code |
 | `wallbox_current_1` … `_3`, `wallbox_voltage_1` … `_3`, `wallbox_max_current` | Phases, and the highest current in A (entity or number, default 16) |
@@ -43,9 +49,11 @@ Everything you do not configure is left out of the labels; the device itself sta
 | `consumers`, `exclude_consumers`, `consumers_count` | Own list instead of the energy dashboard, devices to leave out, how many are listed (default 3) |
 | `outdoor_temperature`, `show_today`, `currency` | Bottom row |
 
-The detail view also shows where the power comes from. The rest of the house counts first: the car gets what is left of the sun, then battery power, and whatever is missing comes from the grid. The cost of a session is its energy at the grid price of the energy dashboard, so it is an upper limit if you charge with solar power.
+The heat pump detail draws one fixed plant: tank with heating coil, buffer tank, and one mixed heating circuit. Your pipes may run differently. Water only moves in the picture if an entity says so or the operating mode makes it certain.
 
-Tap a device to open its history; the wallbox opens its detail view, where every value leads to its history. The card speaks German and English and follows the language of your profile. In a narrow column the picture stays on top and the values move into a list below.
+The wallbox detail also shows where the power comes from. The rest of the house counts first: the car gets what is left of the sun, then battery power, and whatever is missing comes from the grid. The cost of a session is its energy at the grid price of the energy dashboard, so it is an upper limit if you charge with solar power.
+
+Tap a device to open its history; heat pump and wallbox open a detail view, where most values lead to their history. The card speaks German and English and follows the language of your profile. In a narrow column the picture stays on top and the values move into a list below.
 
 ## Development
 
@@ -84,8 +92,9 @@ Values, light and fan movement are drawn on top of the still image in the browse
 
 1. **0.1** The wall as a card for one fixed set of devices, every entity configurable (done)
 2. **0.2** Wallbox detail with car on tap (done)
-3. Tiles on phones, heat pump detail on tap
-4. One image per device, so you can build the wall from the devices you own
+3. **0.3** Heat pump detail on tap (done)
+4. Tiles on phones
+5. One image per device, so you can build the wall from the devices you own
 
 ## License
 

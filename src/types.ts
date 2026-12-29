@@ -62,6 +62,32 @@ export interface CardConfig {
   hot_water_temperature?: string;
   hot_water_target?: string;
 
+  // Heat pump detail
+  heat_pump_defrost?: string;
+  heat_pump_compressor_speed?: string;
+  heat_pump_flow_temperature?: string;
+  heat_pump_return_temperature?: string;
+  /** Water through the heat pump: l/h, l/min or m³/h */
+  heat_pump_flow_rate?: string;
+  heat_pump_air_temperature?: string;
+  /** Refrigerant after the compressor, the condenser, the expansion valve and the evaporator */
+  heat_pump_hot_gas_temperature?: string;
+  heat_pump_liquid_temperature?: string;
+  heat_pump_expanded_temperature?: string;
+  heat_pump_suction_temperature?: string;
+  buffer_temperature?: string;
+  heating_target?: string;
+  heating_curve?: string;
+  heating_pump?: string;
+  /** % of movement: positive = opens, negative = closes, 0 = holds */
+  heating_mixer?: string;
+  heating_pressure?: string;
+  heating_rod_power?: string;
+  heating_electricity_today?: string;
+  heating_heat_today?: string;
+  hot_water_electricity_today?: string;
+  hot_water_heat_today?: string;
+
   wallbox_power?: string;
   /** Is a car plugged in? */
   wallbox_plugged?: string;
