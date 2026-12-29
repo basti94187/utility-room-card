@@ -92,7 +92,7 @@ Values, light and fan movement are drawn on top of the still image in the browse
 
 ### Photo credit
 
-The car in `assets/phone-wallbox.jpg` comes from the photo [Volkswagen ID.7 Tourer GTX Auto Zuerich 2024 DSC 6560](https://commons.wikimedia.org/wiki/File:Volkswagen_ID.7_Tourer_GTX_Auto_Zuerich_2024_DSC_6560.jpg) by Alexander-93, licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Changes: cut out, paint recoloured, badge and plate made neutral, reflections toned down, placed in the rendered garage (`render/car_photo.py`). This one image is under CC BY-SA 4.0 as well, everything else under the license of this repository. The project is not affiliated with the manufacturer.
+The car in `assets/phone-wallbox.jpg` comes from the photo [Volkswagen ID.7 Tourer GTX Auto Zuerich 2024 DSC 6560](https://commons.wikimedia.org/wiki/File:Volkswagen_ID.7_Tourer_GTX_Auto_Zuerich_2024_DSC_6560.jpg) by Alexander-93, licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Changes: cut out, paint recoloured, badge and plate made neutral, reflections removed, placed in the rendered garage (`render/car_photo.py`). This one image is under CC BY-SA 4.0 as well, everything else under the license of this repository. The project is not affiliated with the manufacturer.
 
 ## Roadmap
 

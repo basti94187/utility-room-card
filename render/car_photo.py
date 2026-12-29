@@ -2,7 +2,7 @@
 
 Foto: "Volkswagen ID.7 Tourer GTX Auto Zuerich 2024 DSC 6560" von Alexander-93, CC BY-SA 4.0
 https://commons.wikimedia.org/wiki/File:Volkswagen_ID.7_Tourer_GTX_Auto_Zuerich_2024_DSC_6560.jpg
-Bearbeitet: freigestellt, Lack umgefaerbt, Emblem und Schild neutral, Spiegelungen gedaempft. Das Ergebnis steht unter derselben Lizenz.
+Bearbeitet: freigestellt, Lack umgefaerbt, Emblem und Schild neutral, Spiegelungen aus Lack und Scheiben entfernt. Das Ergebnis steht unter derselben Lizenz.
 
 Aufruf im Ordner render: python car_photo.py <foto.jpg> <ziel.jpg> [<ziel in Originalfarbe.jpg>]   (braucht numpy und opencv-python)
 """
@@ -43,6 +43,73 @@ red=np.clip((R-np.maximum(G,B))/np.maximum(R,1),0,1);w=np.clip((red-.08)/.22,0,1
 L=.3*R+.45*G+.25*B
 s=255*(np.clip(R,0,255)/255)**.92*.93
 grey=L*(1-w)+s*w
+# --- Hallenspiegelungen entfernen: je Blechfläche ein ruhiger Verlauf, Fugen, Griffe und Kanten bleiben ---
+def fit(pts,order,lo,hi,keep=(),blur=2.0,gain=1.0):
+    """Ersetzt die Helligkeit einer Fläche durch ein robust angepasstes Polynom"""
+    global grey
+    m=mask(pts);sel=(m>.99)&(grey>lo)&(grey<hi);Y,X=np.nonzero(sel);st=max(1,len(X)//40000);X,Y=X[::st],Y[::st];v=grey[Y,X]
+    q=np.array(pts,np.float32)*S;c0,c1=q.mean(0),np.ptp(q,0)/2
+    def basis(x,y):
+        x=(x-c0[0])/c1[0];y=(y-c0[1])/c1[1];return np.stack([x**i*y**j for i in range(order+1) for j in range(order+1-i)],-1)
+    A=basis(X.astype(np.float32),Y.astype(np.float32));w=np.ones(len(X))
+    for _ in range(12):
+        co=np.linalg.lstsq(A*w[:,None],v*w,rcond=None)[0];w=1/np.sqrt(1+((v-A@co)/9)**2)
+    x0,y0=np.floor(q.min(0)).astype(int);x1,y1=np.ceil(q.max(0)).astype(int);gy,gx=np.mgrid[y0:y1,x0:x1].astype(np.float32)
+    t=grey.copy();t[y0:y1,x0:x1]=np.clip(basis(gx,gy)@co,lo,hi)*gain
+    m=cv2.GaussianBlur(cv2.erode(m,np.ones((3,3),np.uint8)),(0,0),blur)*np.clip(mask(pts)*1.0,0,1)
+    for k in keep:m=m*(1-mask(k,3))
+    grey=grey*(1-m)+t*m
+def crease(pts,amp,width,clip):
+    """Weiche Formkante: links der Linie heller, rechts dunkler"""
+    global grey
+    p=np.array(pts,np.float32);best=np.full((H,W),1e9,np.float32);sg=np.zeros((H,W),np.float32)
+    for (ax,ay),(bx,by) in zip(p[:-1],p[1:]):
+        dx,dy=bx-ax,by-ay;l=np.hypot(dx,dy);u=np.clip(((xx-ax)*dx+(yy-ay)*dy)/l**2,0,1);d=np.hypot(xx-ax-u*dx,yy-ay-u*dy);c=((xx-ax)*dy-(yy-ay)*dx)/l
+        n=d<best;best=np.where(n,d,best);sg=np.where(n,c,sg)
+    e=np.minimum(1,np.minimum(np.hypot(xx-p[0,0],yy-p[0,1]),np.hypot(xx-p[-1,0],yy-p[-1,1]))/45)
+    grey=grey*(1+amp*np.tanh(sg/1.6)*np.exp(-best/width)*e*mask(clip,1.5))
+def cap(pts,top,soft=.15,bl=2):
+    global grey
+    m=mask(pts,bl);grey=grey*(1-m)+np.where(grey>top,top+(grey-top)*soft,grey)*m
+def seam(pts,w=7,dark=.42):
+    """Fuge sauber neu ziehen: Streifen aus den Nachbarflächen füllen, dann eine feine dunkle Linie"""
+    global grey
+    p=np.array(pts,np.float32)*S;ys=np.arange(int(p[0,1]),int(p[-1,1]));cs=np.interp(ys,p[:,1],p[:,0]);W_=int(w*S);o=np.arange(-W_,W_+1)
+    ix=np.clip(np.round(cs)[:,None].astype(int)+o,0,W-1);A=np.stack([cv2.blur(grey[ys,np.round(cs).astype(int)+d_].reshape(-1,1),(1,31))[:,0] for d_ in (-W_-2,W_+2)],1)
+    u=(o+W_)/(2*W_);f=A[:,:1]*(1-u)+A[:,1:]*u;d=o-(cs-np.round(cs))[:,None];f=f*(1-(1-dark)*np.exp(-(d/2.0)**2))*(1+.10*np.exp(-((d-4.5)/2.0)**2))
+    e=np.clip((W_-np.abs(o))/4,0,1)*np.clip(np.minimum(np.arange(len(ys)),len(ys)-1-np.arange(len(ys)))/8,0,1)[:,None]
+    grey[ys[:,None],ix]=grey[ys[:,None],ix]*(1-e)+f*e
+def calm(pts,r,keep=()):
+    """Kleine Glanzpunkte und Kratzer wegnehmen (Median)"""
+    global grey
+    m=mask(pts,2)
+    for k in keep:m=m*(1-mask(k,2))
+    g=cv2.medianBlur(np.clip(grey,0,255).astype(np.uint8),r).astype(np.float32);g=cv2.GaussianBlur(g,(0,0),3);grey=grey*(1-m)+g*m
+HOOD=[(397,391),(450,386),(600,384),(750,379),(900,370),(1000,362),(1104,353),(1143,357),(1178,369),(1217,384),(1256,403),(1288,423),(1311,447),(1321,475),(1286,492),(1202,513),(1024,534),(847,545),(738,544),(660,535),(624,524),(560,488),(480,440)]
+NOSE=[(628,534),(738,552),(847,553),(1024,541),(1202,520),(1290,499),(1328,482),(1322,450),(1347,466),(1373,490),(1398,518),(1399,532),(1385,556),(1360,577),(1334,594),(1140,625),(1110,606),(1080,612),(1062,636),(806,645),(760,630),(640,606),(520,580),(450,564),(500,548)]
+FENDER=[(310,362),(345,383),(392,396),(480,447),(560,494),(616,528),(500,545),(440,562),(395,556),(372,583),(350,563),(325,550),(300,557),(285,580),(275,620),(270,650),(266,617),(263,523),(266,453),(279,416)]
+FDOOR=[(157,340),(200,352),(245,366),(275,362),(297,356),(273,413),(260,453),(257,523),(260,617),(266,690),(205,612),(148,561),(150,500),(149,416)]
+RDOOR=[(100,225),(118,240),(150,268),(153,300),(152,337),(143,416),(144,500),(140,556),(112,520),(95,440),(80,385),(62,362),(50,366),(49,330),(53,287),(66,254)]
+fit(HOOD,3,95,185);fit(NOSE,3,105,190)
+fit(FENDER,2,95,165);fit(FDOOR,2,70,150,keep=[[(149,381),(166,386),(172,400),(166,404),(149,392)],[(240,431),(262,440),(262,452),(240,444)]]);fit(RDOOR,2,70,150,keep=[[(76,319),(94,328),(94,336),(76,330)]])
+crease([(500,392),(590,440),(680,488),(745,520)],.10,26,HOOD);crease([(1235,498),(1200,455),(1150,410),(1090,366)],.10,26,HOOD)
+side=[(56,288),(110,318),(160,362),(217,402),(268,436),(320,470),(400,528)]
+for f_ in (FENDER,FDOOR,RDOOR):crease(side[::-1],-.17,20,f_)
+seam([(154,338),(150,375),(146,416),(147,500),(144,562)]);seam([(299,357),(288,382),(275,416),(268,435),(263,460),(260,523),(261,580),(264,640),(269,690)])
+cap([(84,385),(100,420),(118,480),(138,540),(140,560),(108,530),(92,470),(80,410)],112,.1,2);cap([(47,300),(60,250),(95,222),(110,232),(70,262),(58,300)],135,.1,2)
+cap([(1170,362),(1217,380),(1256,398),(1290,418),(1320,442),(1350,464),(1376,490),(1400,518),(1396,535),(1365,500),(1335,470),(1300,440),(1250,412),(1180,376)],150,.05,1.5)
+ROOF=[(336,102),(480,103),(585,101),(683,109),(752,122),(800,138),(790,141),(364,139)]
+m=mask(ROOF,1.5);grey=grey*(1-m)+(26+26*np.clip((140-yy)/40,0,1))*m
+cap([(100,221),(120,177),(180,112),(250,91),(330,98),(365,140),(330,150),(300,130),(230,118),(180,124),(140,160)],70,.35)
+GLASS=[(352,152),(500,146),(800,146),(850,168),(960,260),(1085,352),(1000,352),(800,362),(396,362)]
+cap(GLASS,46,.25);cap([(410,246),(505,244),(512,292),(425,296)],27,.05,4);cap([(545,284),(716,282),(716,322),(545,324)],30,.1,3);cap([(608,150),(665,146),(668,178),(608,180)],20,.05,2);cap([(740,165),(860,205),(1000,300),(1000,345),(800,300)],26,.15,4)
+for w_ in ([(108,220),(140,160),(185,128),(228,131),(205,215),(180,272),(140,248)],[(186,275),(236,133),(275,145),(300,190),(322,262),(335,345),(300,330),(262,318),(262,285),(232,272)]):cap(w_,20,.08,1.5)
+cap([(806,133),(850,150),(890,175),(970,233),(1060,308),(1100,350),(1085,350),(960,255),(850,165)],62,.15,1.5)
+for x_,y_,r_ in ((712,690,40),(830,955,34),(735,990,16),(1058,683,16),(330,391,8),(61,507,8)):
+    d_=np.hypot(xx-x_,yy-y_);w_=np.exp(-(d_/r_)**2*1.2);g_=cv2.GaussianBlur(cv2.erode(grey,np.ones((25,25),np.uint8)),(0,0),6);grey=grey*(1-w_)+np.minimum(grey,g_+12)*w_
+cap([(505,608),(562,624),(560,640),(505,628)],22,.05,1);cap([(440,588),(464,596),(464,606),(440,598)],16,.05,1)
+calm([(395,575),(425,600),(465,665),(520,705),(640,735),(700,745),(800,770),(700,790),(560,800),(500,820),(440,800),(425,720),(410,640)],41)
+calm([(820,670),(1050,663),(1075,715),(1115,730),(1165,705),(1180,662),(1330,638),(1395,662),(1430,640),(1440,690),(1390,745),(1290,752),(960,782),(800,765),(700,740),(740,715)],45,keep=[[(1115,735),(1150,735),(1150,770),(1115,770)]])
 save('out/car-silver.png',np.dstack([grey*1.015,grey*1.0,grey*.985]))
 
 # --- Einpassen in die Szene ---
