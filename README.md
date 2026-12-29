@@ -4,9 +4,54 @@ Your energy system as a live, rendered utility room for [Home Assistant](https:/
 
 Solar panels, inverter, battery, backup switch, grid meter, distribution board, wall box and heat pump hang on one wall. Power flows as light through the conduits, the battery shows its level, the heat pump fan turns while it runs. No photos, no cartoon house: every device is a neutral 3D render.
 
-> **Status: prototype.** There is no installable card yet. This repository holds the design prototypes and the renderer. The interface is German for now.
+> **Status: 0.1.** The wall works as a card for one fixed set of devices. Tiles for phones, the heat pump detail and a wall you can put together yourself come later.
 
-## Views
+## Installation
+
+1. HACS → three dots → Custom repositories → add `https://github.com/basti94187/utility-room-card`, type Dashboard
+2. Download "Utility Room Card" and reload the browser
+3. Add the card. It looks best alone in a view of type **Panel (single card)**
+
+## Configuration
+
+Everything can be set in the visual editor. If your energy dashboard is set up, grid, solar, battery, consumers and today's values are filled in from there:
+
+```yaml
+type: custom:utility-room-card
+```
+
+Everything you do not configure is left out of the labels; the device itself stays in the picture.
+
+| Option | Meaning |
+| --- | --- |
+| `title` | Heading |
+| `grid_power`, `grid_invert`, `grid_limit` | Grid power (positive = import), reverse sign, feed-in limit |
+| `solar_power` | Solar power |
+| `solar_string_1_power`, `solar_string_2_power` | Power per string, or `_voltage` and `_current` instead |
+| `inverter_power`, `inverter_alarm`, `inverter_temperature` | Inverter. Power is calculated from solar and battery if empty |
+| `battery_power`, `battery_invert` | Battery power (positive = discharging), reverse sign |
+| `battery_soc`, `battery_capacity`, `battery_min_soc` | State of charge in %, capacity in kWh and minimum in %. The last two also take a number |
+| `backup_status`, `backup_down_state` | Entity that knows whether the grid is there, and its state for "no grid" if it is not recognised |
+| `house_power` | House consumption. Calculated from grid, solar and battery if empty |
+| `heat_pump_power`, `heat_pump_heat`, `heat_pump_mode`, `heat_pump_fault`, `heat_pump_fan_speed` | Heat pump: electrical power, heat output, operating mode (text), fault, fan speed in rpm |
+| `heating_temperature`, `hot_water_temperature`, `hot_water_target` | Temperatures on the indoor unit |
+| `wallbox_power` | Wallbox |
+| `consumers`, `exclude_consumers`, `consumers_count` | Own list instead of the energy dashboard, devices to leave out, how many are listed (default 3) |
+| `outdoor_temperature`, `show_today`, `currency` | Bottom row |
+
+Tap a device to open its history. The card speaks German and English and follows the language of your profile. In a narrow column the picture stays on top and the values move into a list below.
+
+## Development
+
+```
+npm install
+npm run build
+npm test
+```
+
+`dev/index.html` shows the card with sample data, no Home Assistant needed. Serve the folder with any web server, for example `python -m http.server`.
+
+## Prototypes
 
 | View | File | What it shows |
 | --- | --- | --- |
@@ -15,8 +60,6 @@ Solar panels, inverter, battery, backup switch, grid meter, distribution board, 
 | Tiles | `prototypes/src/cards.html` | The same data as tiles, also for phones |
 
 All numbers are sample values.
-
-## Try it
 
 ```
 node prototypes/build.mjs
@@ -32,7 +75,7 @@ Values, light and fan movement are drawn on top of the still image in the browse
 
 ## Roadmap
 
-1. **0.1** The wall as an installable card for one fixed set of devices, every entity configurable
+1. **0.1** The wall as a card for one fixed set of devices, every entity configurable (done)
 2. Tiles on phones, heat pump detail on tap
 3. One image per device, so you can build the wall from the devices you own
 

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Utility Room Card – Demo</title>
+<style>
+  body { margin: 0; background: #111; color: #e1e1e1; font-family: Roboto, system-ui, sans-serif; }
+  nav { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; background: #1b1c20; font-size: 13px; }
+  nav button { font: inherit; color: #9ba0aa; background: rgba(255,255,255,.07); border: 0; border-radius: 99px; padding: 6px 12px; min-height: 32px; cursor: pointer; }
+  nav button.on { background: #eef0f4; color: #17181b; }
+  #form { padding: 12px; font-size: 13px; }
+</style>
+</head>
+<body>
+<nav id="nav"></nav><div id="host"></div><div id="form"></div>
+<script type="module">
+// Nachbau der Teile von Home Assistant, die die Karte braucht. Alle Werte sind Beispiele.
+customElements.define("ha-card", class extends HTMLElement { constructor() { super(); this.attachShadow({ mode: "open" }).innerHTML = "<style>:host{display:block}</style><slot></slot>"; } });
+customElements.define("ha-form", class extends HTMLElement {
+  set schema(s) { this._s = s; this.draw(); } get schema() { return this._s; }
+  set data(d) { this._d = d; this.draw(); } get data() { return this._d; }
+  draw() { if (this._s) this.innerHTML = this._s.map((g) => g.schema ? `<details><summary>${g.title}</summary>${g.schema.map((x) => `<div>${this.computeLabel(x)}: <code>${JSON.stringify(this._d?.[x.name])}</code> <small>${this.computeHelper(x) ?? ""}</small></div>`).join("")}</details>` : `<div>${this.computeLabel(g)}</div>`).join(""); }
+});
+await import("../dist/utility-room-card.js");
+
+const CASES = {
+  "Sonne": { pv: 6200, u1: 330, i1: 10, u2: 360, i2: 8.05, batt: 2400, soc: 64, grid: -2450, hp: 420, heat: 1500, mode: "Heizung", fan: 370, a: 310, b: 120, c: 85, d: 95, wb: 0, out: 9.4 },
+  "Winterabend": { pv: 0, u1: 0, i1: 0, u2: 0, i2: 0, batt: 0, soc: 5, grid: 1980, hp: 1150, heat: 3400, mode: "Heizung", fan: 520, a: 0, b: 95, c: 140, d: 180, wb: 0, out: -1.2 },
+  "Speicher entlädt": { pv: 0, u1: 0, i1: 0, u2: 0, i2: 0, batt: -1890, soc: 58, grid: 0, hp: 1400, heat: 3900, mode: "Warmwasser", fan: 630, a: 0, b: 60, c: 130, d: 160, wb: 0, out: 6.1 },
+  "Auto lädt": { pv: 7400, u1: 340, i1: 11, u2: 370, i2: 9.9, batt: -1200, soc: 81, grid: 3450, hp: 40, heat: 0, mode: "Bereitschaft", fan: 0, a: 0, b: 110, c: 0, d: 90, wb: 11000, out: 17.8 },
+  "Stromausfall": { pv: 900, u1: 260, i1: 2, u2: 300, i2: 1.27, batt: -650, soc: 47, grid: null, hp: 900, heat: 3000, mode: "Heizung", fan: 480, a: 110, b: 95, c: 60, d: 150, wb: 0, out: 3, off: 1 },
+  "Störung": { pv: null, u1: null, i1: null, u2: null, i2: null, batt: null, soc: null, grid: 1240, hp: 0, heat: 0, mode: "Heizung", fan: 0, a: 640, b: 80, c: 90, d: 130, wb: 0, out: 4.2, fault: 1 },
+};
+const e = (id, v, unit, name) => [id, { entity_id: id, state: v === null ? "unavailable" : String(v), attributes: { unit_of_measurement: unit, friendly_name: name ?? id } }];
+const make = (c, j = 0) => {
+  const n = (v) => (v === null || v === 0 ? v : Math.round(v * (1 + j * (Math.random() - 0.5) * 0.08)));
+  return {
+    language: lang, locale: { language: lang },
+    states: Object.fromEntries([
+      e("sensor.grid", n(c.grid), "W"), e("sensor.pv", n(c.pv), "W"), e("sensor.batt", n(c.batt), "W"), e("sensor.soc", c.soc, "%"),
+      e("sensor.u1", c.u1, "V"), e("sensor.i1", c.i1, "A"), e("sensor.u2", c.u2, "V"), e("sensor.i2", c.i2, "A"),
+      e("sensor.inv_alarm", c.pv === null ? null : "None"), e("sensor.inv_temp", c.pv === null ? null : 37, "°C"), e("sensor.on_grid", c.off ? "Off-grid" : c.pv === null ? null : "On-grid"),
+      e("sensor.hp", n(c.hp), "W"), e("sensor.hp_heat", n(c.heat), "W"), e("sensor.hp_mode", c.mode), e("sensor.hp_fan", c.fan, "rpm"), e("binary_sensor.hp_fault", c.fault ? "on" : "off"),
+      e("sensor.circuit", c.mode === "Heizung" ? 37.5 : 28.1, "°C"), e("sensor.water", c.mode === "Warmwasser" ? 49.2 : 53.5, "°C"), e("number.water_target", 54, "°C"),
+      e("sensor.wallbox", n(c.wb), "W"), e("sensor.washer", n(c.a), "W"), e("sensor.desk", n(c.b), "W"), e("sensor.tv", n(c.c), "W"), e("sensor.pond", n(c.d), "W"), e("sensor.out", c.out, "°C"), e("number.limit", 5500, "W"), e("input_number.price", 0.3, "€/kWh"),
+    ]),
+    callWS: async (m) => m.type === "energy/get_prefs"
+      ? { energy_sources: [{ type: "grid", stat_energy_from: "k.imp", stat_energy_to: "k.exp", stat_rate: "sensor.grid", entity_energy_price: "input_number.price" }, { type: "solar", stat_energy_from: "k.pv", stat_rate: "sensor.pv" }, { type: "battery", stat_energy_from: "k.out", stat_energy_to: "k.in", stat_rate: "sensor.batt", stat_soc: "sensor.soc" }],
+          device_consumption: [["Waschmaschine", "sensor.washer"], ["Schreibtisch", "sensor.desk"], ["TV", "sensor.tv"], ["Teich", "sensor.pond"], ["Wärmepumpe", "sensor.hp"], ["Wallbox", "sensor.wallbox"]].map(([name, stat_rate]) => ({ name, stat_rate, stat_consumption: "k." + stat_rate })) }
+      : { "k.imp": [{ change: 2.1 }], "k.exp": [{ change: 6.4 }], "k.pv": [{ change: 18.6 }], "k.in": [{ change: 5 }], "k.out": [{ change: 1.8 }] },
+  };
+};
+const FULL = { type: "custom:utility-room-card", battery_invert: true, battery_capacity: 15, battery_min_soc: 5, grid_limit: "number.limit", backup_status: "sensor.on_grid",
+  solar_string_1_voltage: "sensor.u1", solar_string_1_current: "sensor.i1", solar_string_2_voltage: "sensor.u2", solar_string_2_current: "sensor.i2", inverter_alarm: "sensor.inv_alarm", inverter_temperature: "sensor.inv_temp",
+  heat_pump_power: "sensor.hp", heat_pump_heat: "sensor.hp_heat", heat_pump_mode: "sensor.hp_mode", heat_pump_fan_speed: "sensor.hp_fan", heat_pump_fault: "binary_sensor.hp_fault", heating_temperature: "sensor.circuit", hot_water_temperature: "sensor.water", hot_water_target: "number.water_target",
+  wallbox_power: "sensor.wallbox", outdoor_temperature: "sensor.out" };
+const CONFIGS = { "Alles": FULL, "Nur Energie-Dashboard": { type: FULL.type, battery_invert: true } };
+
+let cur = "Sonne", lang = "de", conf = "Alles";
+const card = document.createElement("utility-room-card");
+card.isPanel = true;
+card.setConfig(FULL); card.hass = make(CASES[cur]);
+document.getElementById("host").append(card);
+card.addEventListener("hass-more-info", (x) => console.log("more-info", x.detail.entityId));
+const editor = document.createElement("utility-room-card-editor");
+editor.hass = card.hass; editor.setConfig(FULL); document.getElementById("form").append(editor);
+const nav = document.getElementById("nav");
+const draw = () => {
+  nav.innerHTML = [...Object.keys(CASES).map((k) => ["cur", k, cur]), ...Object.keys(CONFIGS).map((k) => ["conf", k, conf]), ["lang", "de", lang], ["lang", "en", lang]].map(([g, k, v]) => `<button data-g="${g}" data-k="${k}" class="${k === v ? "on" : ""}">${k}</button>`).join("");
+};
+nav.onclick = (x) => { const b = x.target.closest("button"); if (!b) return; const { g, k } = b.dataset; if (g === "cur") cur = k; else if (g === "lang") lang = k; else { conf = k; card.setConfig(CONFIGS[k]); } card.hass = make(CASES[cur]); draw(); };
+draw();
+setInterval(() => { card.hass = make(CASES[cur], 1); }, 3000);
+Object.assign(window, { card, editor, make, CASES, FULL });
+</script>
+</body>
+</html>

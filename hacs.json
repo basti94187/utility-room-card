@@ -1,0 +1,6 @@
+{
+  "name": "Utility Room Card",
+  "filename": "utility-room-card.js",
+  "render_readme": true,
+  "homeassistant": "2025.1.0"
+}

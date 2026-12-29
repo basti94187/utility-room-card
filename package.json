@@ -1,11 +1,27 @@
 {
   "name": "utility-room-card",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
   "description": "Your energy system as a live, rendered utility room for Home Assistant",
   "type": "module",
   "license": "MIT",
   "scripts": {
+    "build": "rollup -c",
+    "watch": "rollup -c --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "rollup -c rollup.test.mjs --silent && node --test dist/test/model.test.js",
     "prototypes": "node prototypes/build.mjs"
+  },
+  "dependencies": {
+    "lit": "^3.2.0"
+  },
+  "devDependencies": {
+    "@rollup/plugin-node-resolve": "^16.0.0",
+    "@rollup/plugin-replace": "^6.0.0",
+    "@rollup/plugin-terser": "^0.4.4",
+    "@rollup/plugin-typescript": "^12.1.0",
+    "rollup": "^4.24.0",
+    "tslib": "^2.8.0",
+    "typescript": "^5.6.0"
   }
 }
