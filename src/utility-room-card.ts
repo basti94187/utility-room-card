@@ -14,7 +14,7 @@ import { formatter, translator, type Format, type T } from "./i18n";
 import { IDLE_W, buildModel, fanSeconds, type Model, type Value } from "./model";
 import { styles } from "./styles";
 import { fireEvent, type CardConfig, type HomeAssistant } from "./types";
-import { AREAS, CLAMPS, COLORS, LINES, STAGE_H, STAGE_W, WINDOWS, type AreaName, type ColorName, type LineName } from "./wall";
+import { AREAS, CLAMPS, COLORS, FITTINGS, LINES, STAGE_H, STAGE_W, WINDOWS, type AreaName, type ColorName, type LineName } from "./wall";
 import { CHARGER_COLOR, WALLBOX_CLAMPS, WALLBOX_LINES, renderWallbox, renderWallboxRows, wallboxLines } from "./wallbox";
 
 export const CARD_TAG = "utility-room-card";
@@ -195,7 +195,7 @@ export class UtilityRoomCard extends LitElement {
       this.flow?.setVisible(false);
       this.flow = this.view === "wallbox" ? new FlowAnimation(this.canvas, WALLBOX_LINES, WALLBOX_CLAMPS)
         : this.view === "heat_pump" ? new FlowAnimation(this.canvas, HEAT_PUMP_LINES, HEAT_PUMP_CLAMPS, this.blades)
-        : new FlowAnimation(this.canvas, LINES, CLAMPS, this.blades);
+        : new FlowAnimation(this.canvas, LINES, CLAMPS, this.blades, FITTINGS);
       this.flow.setVisible(this.onScreen);
       this.fit();
     }
@@ -236,6 +236,8 @@ export class UtilityRoomCard extends LitElement {
     add("heat_pump", on || (hp.power ?? 0) > 100 ? hp.power : 0, "load");
     add("heat_flow", heat, "heat");
     add("heat_return", heat * 0.6, "return", 0.6);
+    // One calm speed: it tells that water was used today, not how much is running.
+    if (m.water?.used) out.push({ name: "water", power: 250, colorName: "water", color: COLORS.water });
     return out;
   }
 
@@ -289,6 +291,7 @@ export class UtilityRoomCard extends LitElement {
         <mask id="clamps" maskUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
           <rect width="1600" height="900" fill="#fff"></rect>
           ${CLAMPS.map(([x, y, v]) => svg`<rect x=${x - (v ? 9 : 3)} y=${y - (v ? 3 : 9)} width=${v ? 18 : 6} height=${v ? 6 : 18}></rect>`)}
+          ${FITTINGS.map(([x, y, w, h]) => svg`<rect x=${x} y=${y} width=${w} height=${h}></rect>`)}
         </mask>
         <linearGradient id="warm" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff7a2e" stop-opacity=".62"></stop><stop offset="1" stop-color="#ff7a2e" stop-opacity="0"></stop></linearGradient>
       </defs>
@@ -296,8 +299,8 @@ export class UtilityRoomCard extends LitElement {
         const l = lines.get(name);
         const strength = l ? Math.min(1, 0.6 + Math.abs(l.power) / 5000) * (l.dim ?? 1) : 0;
         return svg`<g class="line ${l ? "on" : ""}" style="--c:${l?.color ?? "transparent"};opacity:${strength}">
-          <path class="halo" d=${LINES[name]}></path>
-          <g mask="url(#clamps)"><path class="tube" style=${name === "cable" ? "stroke-width:3.8" : ""} d=${LINES[name]}></path><path class="core" d=${LINES[name]}></path></g>
+          ${name === "water" ? nothing : svg`<path class="halo" d=${LINES[name]}></path>`}
+          <g mask="url(#clamps)">${name === "water" ? svg`<path class="halo" d=${LINES[name]}></path>` : nothing}<path class="tube" style=${name === "cable" ? "stroke-width:3.8" : ""} d=${LINES[name]}></path><path class="core" d=${LINES[name]}></path></g>
         </g>`;
       })}
       ${charger && charger !== "solar" ? svg`<circle cx="984.3" cy="693.5" r="9.7" fill="none" stroke=${COLORS[charger]} stroke-width="7" opacity=".45" style="filter:blur(4px)"></circle>` : nothing}

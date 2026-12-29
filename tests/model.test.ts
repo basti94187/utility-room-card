@@ -231,12 +231,15 @@ test("water: consumption of today, live rest, cost", async () => {
   const w = buildModel(h, base, src, {}, {}, 0, { today: 150, meter: 482150 }).water!;
   assert.equal(Math.round(w.today!), 193);
   assert.equal(w.meter, 482.193);
+  assert.equal(w.used, true);
+  assert.equal(buildModel(h, base, src, {}, {}, 0, { today: 0, meter: 482193 }).water!.used, false);
   assert.equal(w.cost!.toFixed(2), "0.81");
   // A misread below the last value is no consumption, a silent meter keeps what the statistics know.
   assert.equal(buildModel(hass({ w: [481.9, "m³"] }), base, src, {}, {}, 0, { today: 150, meter: 482150 }).water!.today, 150);
   const lost = buildModel(hass({ w: ["unavailable", "m³"] }), base, src, {}, {}, 0, { today: 150, meter: 482150 }).water!;
   assert.deepEqual([lost.today, lost.meter], [150, null]);
   assert.equal(buildModel(h, base, src).water!.today, null);
+  assert.equal(buildModel(h, base, src).water!.used, false);
   assert.equal(buildModel(h, base, NO_SOURCES).water, undefined);
   assert.equal(buildModel(h, { ...base, show_water: false }, src).water, undefined);
 });

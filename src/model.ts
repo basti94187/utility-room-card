@@ -64,13 +64,15 @@ export interface Heating {
   waterHeat: Value;
 }
 
-/** Consumption only: a meter says nothing reliable about water running right now. */
+/** Consumption only, no flow rate: a meter says nothing reliable about water running right now. */
 export interface Water {
   /** Litres */
   today: Value;
   /** m³ */
   meter: Value;
   cost: Value;
+  /** Water was used today, so the pipe is shown in motion */
+  used: boolean;
 }
 
 export interface Item {
@@ -225,7 +227,7 @@ export function buildWater(hass: HomeAssistant, c: CardConfig, src: Sources, use
   const today = use.today === undefined ? null : use.today + rest;
   const price = num(hass, src.waterPrice);
   const per = typeof src.waterPrice === "string" ? volumeUnit(String(hass.states[src.waterPrice]?.attributes.unit_of_measurement ?? "").split("/")[1]) ?? 1000 : 1000;
-  return { today, meter: live === undefined ? null : live / 1000, cost: today !== null && typeof price === "number" ? (today * price) / per : undefined };
+  return { today, meter: live === undefined ? null : live / 1000, cost: today !== null && typeof price === "number" ? (today * price) / per : undefined, used: today !== null && today >= 0.5 };
 }
 
 function isOn(state: string | null | undefined): boolean | null | undefined {

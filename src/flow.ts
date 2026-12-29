@@ -48,7 +48,7 @@ export class FlowAnimation {
   private fanAngle = 0;
   private readonly still = matchMedia("(prefers-reduced-motion: reduce)");
 
-  constructor(readonly canvas: HTMLCanvasElement, lines: Record<string, string>, private clamps: Clamp[], private fan?: HTMLElement | null) {
+  constructor(readonly canvas: HTMLCanvasElement, lines: Record<string, string>, private clamps: Clamp[], private fan?: HTMLElement | null, private covers: [number, number, number, number][] = []) {
     const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
     for (const [name, d] of Object.entries(lines)) {
       path.setAttribute("d", d);
@@ -133,6 +133,7 @@ export class FlowAnimation {
         this.pulses(g, t, t.power < 0, t.alpha * t.dim * Math.min(1, 0.7 + w / 5000));
       }
       for (const [x, y, vertical] of this.clamps) g.clearRect(x - (vertical ? 9 : 3), y - (vertical ? 3 : 9), vertical ? 18 : 6, vertical ? 6 : 18);
+      for (const c of this.covers) g.clearRect(...c);
       this.fanSpeed += (this.fanTarget - this.fanSpeed) * (1 - Math.exp(-dt * 0.8)); // spins up and down gently
       if (this.fanTarget || this.fanSpeed > 1) {
         active = true;

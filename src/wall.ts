@@ -30,6 +30,7 @@ export const LINES = {
   heat_pump: "M1056 529Q1076 529 1076 509V408Q1076 388 1096 388H1404Q1424 388 1424 408V574",
   heat_flow: "M1311 676H1233",
   heat_return: "M1233 702H1310",
+  water: "M0 589H271A16.5 16.5 0 0 1 287.5 605.5V799",
 } as const;
 export type LineName = keyof typeof LINES;
 
@@ -39,6 +40,11 @@ export const CLAMPS: Clamp[] = [
   [453, 247, false], [746, 247, false], [843, 247, false], [1125, 247, false], [1245, 247, false],
   [583, 425, true], [984, 388, true], [876, 529, false], [984, 631, true], [1076, 457, true],
   [1180, 388, false], [1310, 388, false], [1424, 490, true],
+];
+
+/** Valve, meter and filter [x, y, w, h]: the water runs through them unseen. */
+export const FITTINGS: [number, number, number, number][] = [
+  [15, 570, 5, 38], [30.5, 570, 55.5, 38], [91.5, 540, 116, 98], [212.5, 570, 7.5, 38], [223, 565, 33, 45], [258, 570, 9, 38], [276, 700.5, 26, 6],
 ];
 
 /** Battery windows, top to bottom: upper edge of each. */
