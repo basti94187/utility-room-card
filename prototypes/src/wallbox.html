@@ -35,7 +35,7 @@ function fit(){const w=$("wrap"),s=$("stage");K=Math.min(w.clientWidth/1600,w.cl
 new ResizeObserver(fit).observe($("wrap"));
 // Aus dem Renderer: Leitung und Kabel (von der Wallbox zum Auto)
 const PIPE="M1604 192.6H266Q243.8 192.6 243.8 215V388";
-const CAB=[[244.3,577.6],[244.7,597.4],[242.8,629.2],[239.1,650.3],[235.7,673.3],[235.2,695.7],[239.3,718.3],[246.3,741.6],[254.2,762],[260.5,776.2],[264.3,784.2],[269.9,789],[282.1,793.7],[304.1,798.6],[332.9,802.7],[364.8,806.7],[397,811.3],[432.7,817.8],[469.1,823.3],[502.1,824.3],[529.5,819.5],[553,810.5],[574.5,798.2],[595.7,782.7],[615.9,762.8],[634.6,740.8],[651.3,720],[666.3,700.2],[679.5,680.7],[690.2,663.9],[697.8,651.7],[702,644],[705.5,635.8]];
+const CAB=[[244.3,577.6],[244.5,585.7],[244.7,597.4],[244.4,612.0],[242.8,629.2],[239.1,650.3],[235.7,673.3],[235.2,695.6],[239.3,718.3],[246.3,741.6],[254.2,762.0],[260.5,776.2],[264.3,784.2],[269.9,789.0],[282.1,793.7],[304.0,798.6],[332.8,802.7],[364.7,806.6],[397.1,811.3],[433.2,817.8],[470.2,823.3],[503.5,824.3],[530.9,819.6],[554.4,810.8],[575.9,798.3],[597.1,782.4],[617.3,761.2],[636.0,738.0],[652.7,716.3],[667.7,696.2],[680.8,676.8],[691.6,660.1],[699.2,648.0],[703.4,640.3],[705.5,635.5],[706.9,632.1]];
 const CABLE="M"+CAB.map(p=>p.join(" ")).join("L");
 const CLAMP=[[488,192.6],[763.3,192.6],[1038.6,192.6],[1313.9,192.6],[243.8,315,1]];
 function render(){const c=M[cur],on=c.p>0,col=c.bad?"bad":on?"load":c.done?"export":c.wait?"pv":"text2";
@@ -49,7 +49,7 @@ function render(){const c=M[cur],on=c.p>0,col=c.bad?"bad":on?"load":c.done?"expo
   if(!c.free)s+=`<circle ${C} stroke="#fff" stroke-width="3" opacity=".12"/><circle ${C} stroke="var(--${col})" stroke-width="9" stroke-dasharray="${U*q} ${U}" opacity=".4" style="filter:blur(5px)"/><circle ${C} class="${c.wait||c.bad?"br":""}" stroke="var(--${col})" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="${U*q} ${U}"/>`;
   s+=`<path transform="translate(239.8 469.8) scale(1.12) translate(-12 -12)" d="${c.done?"M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z":c.bad?"M11 5h2v9h-2zM11 16.500h2v2.500h-2z":"M11 21h-1l1-7H7.5c-.6 0-.6-.3-.4-.7C8.500 11.100 10.400 7.600 13 3h1l-1 7h3.500c.5 0 .6.3.5.6L11 21z"}" fill="var(--${col})"/>`}
  // Anschluss am Auto
- if(!c.free)s+=`<rect x="680" y="582" width="56" height="44" rx="12" fill="none" stroke="var(--${col})" stroke-width="9" opacity=".45" style="filter:blur(6px)"/><rect class="${on?"br":""}" x="679" y="581" width="58" height="45" rx="12" fill="none" stroke="var(--${col})" stroke-width="2.2"/>`;
+ if(!c.free)s+=`<rect x="682" y="583" width="56" height="44" rx="12" fill="none" stroke="var(--${col})" stroke-width="9" opacity=".45" style="filter:blur(6px)"/><rect class="${on?"br":""}" x="681" y="582" width="58" height="45" rx="12" fill="none" stroke="var(--${col})" stroke-width="2.2"/>`;
  // Akku im Fahrzeugboden: Einblick mit 12 Zellblöcken, Marke am Ladeziel
  if(!c.free){const x=838,y=694,w=404,h=44,g=4,n=12,cw=(w-16-g*(n-1))/n,k=c.soc*.12;let q="";
   for(let i=0;i<n;i++){const X=x+8+i*(cw+g),a=Math.max(0,Math.min(1,k-i));q+=`<rect x="${X.toFixed(1)}" y="${y+8}" width="${cw.toFixed(1)}" height="${h-16}" rx="3" fill="#fff" opacity=".1"/>`;if(a>.02)q+=`<rect ${on?`class="cell" style="animation-delay:${(i*.12).toFixed(2)}s"`:""} x="${X.toFixed(1)}" y="${y+8}" width="${(cw*Math.max(.12,a)).toFixed(1)}" height="${h-16}" rx="3" fill="var(--${c.done?"export":"load"})"/>`}
