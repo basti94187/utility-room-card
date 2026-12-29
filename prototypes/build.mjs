@@ -11,13 +11,14 @@ fs.mkdirSync(out, { recursive: true });
 
 const pages = {
   "cards.html": { "/*ICONS*/{}": src("icons.json") },
-  "wall.html": { "/*IMG*/": data("assets/wall.jpg"), "/*BASE*/": data("assets/wall-fan-grille.jpg"), "/*BLADE*/": data("assets/wall-fan-blades.png") },
+  "wall.html": { "/*IMG*/": data("assets/wall.jpg"), "/*BASE*/": data("assets/wall-fan-grille.jpg"), "/*BLADE*/": data("assets/wall-fan-blades.png"), "/*CABLE*/": data("assets/wall-cable.jpg") },
+  "wallbox.html": { "/*IMG*/": data("assets/wallbox.jpg"), "/*FREE*/": data("assets/wallbox-free.jpg") },
   "heat-pump.html": { "/*IMG*/": data("assets/heat-pump.jpg"), "/*BASE*/": data("assets/heat-pump-fan-grille.jpg"), "/*BLADE*/": data("assets/heat-pump-fan-blades.png") },
 };
 for (const [name, parts] of Object.entries(pages)) {
   let html = src(name);
   for (const [mark, text] of Object.entries({ "/*CSS*/": src("common.css"), "/*JS*/": src("common.js"), ...parts })) html = html.replace(mark, () => text);
-  const left = html.match(/\/\*(CSS|JS|IMG|BASE|BLADE|ICONS)\*\//);
+  const left = html.match(/\/\*(CSS|JS|IMG|BASE|BLADE|CABLE|FREE|ICONS)\*\//);
   if (left) throw new Error(`${name}: ${left[0]} nicht ersetzt`);
   fs.writeFileSync(new URL(name, out), html);
   console.log(fileURLToPath(new URL(name, out)));

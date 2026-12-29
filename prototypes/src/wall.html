@@ -20,15 +20,18 @@ svg.fx{position:absolute;inset:0;width:1600px;height:900px}
 .fan{position:absolute;left:1366.67px;top:628.33px;width:156.67px;height:156.67px;background:url(/*BASE*/) 0 0/100% 100%;clip-path:circle(72px);transition:filter 1s}
 .fan div{position:absolute;inset:0;-webkit-mask:linear-gradient(transparent 1.5px,#000 2.4px calc(100% - 2.4px),transparent calc(100% - 1.5px)) 0 -18.19px/100% 10.895px;mask:linear-gradient(transparent 1.5px,#000 2.4px calc(100% - 2.4px),transparent calc(100% - 1.5px)) 0 -18.19px/100% 10.895px}
 .fan i{position:absolute;left:-0.06px;top:0.61px;width:156px;height:156px;background:url(/*BLADE*/) 0 0/100% 100%;opacity:.6;animation:turn var(--t,5s) linear infinite paused}.fan.on i{animation-play-state:running}@keyframes turn{to{transform:rotate(360deg)}}
+.hit{position:absolute;border-radius:14px}.hit:hover{background:rgba(255,255,255,.035)}.hit:focus-visible{outline:2px solid var(--batt)}
+#cable{position:absolute;left:883.33px;top:616.67px;width:225px;height:283.33px;background:url(/*CABLE*/) 0 0/100% 100%;opacity:0;transition:opacity .8s,filter 1s;-webkit-mask:linear-gradient(90deg,transparent,#000 10px calc(100% - 10px),transparent);mask:linear-gradient(90deg,transparent,#000 10px calc(100% - 10px),transparent)}#cable.on{opacity:1}
 .chg{animation:chg 2.4s ease-in-out infinite}@keyframes chg{0%,55%,100%{opacity:1}22%{opacity:.45}}
 @media(prefers-reduced-motion:reduce){.pu,.fan i,.chg,.wwg{animation:none}}
-</style></head><body><div class="proto" role="toolbar" aria-label="Prototyp-Steuerung"></div><div id="wrap"><div id="stage"><img id="img" alt="Technikwand mit PV-Modulen, Wechselrichter, Speicher, Notstromgerät, Zählerschrank, Verteiler, Wallbox und Wärmepumpe" src="/*IMG*/"><div class="fan" id="fan" aria-hidden="true"><div><i></i></div></div><svg class="fx" viewBox="0 0 1600 900" id="fx" aria-hidden="true"></svg><div id="ui"></div></div></div>
+</style></head><body><div class="proto" role="toolbar" aria-label="Prototyp-Steuerung"></div><div id="wrap"><div id="stage"><img id="img" alt="Technikwand mit PV-Modulen, Wechselrichter, Speicher, Notstromgerät, Zählerschrank, Verteiler, Wallbox und Wärmepumpe" src="/*IMG*/"><div class="fan" id="fan" aria-hidden="true"><div><i></i></div></div><div id="cable" aria-hidden="true"></div><svg class="fx" viewBox="0 0 1600 900" id="fx" aria-hidden="true"></svg><div id="ui"></div><a class="hit" href="wallbox.html" aria-label="Wallbox im Detail" style="left:930px;top:640px;width:170px;height:115px"></a><a class="hit" href="heat-pump.html" aria-label="Wärmepumpe im Detail" style="left:1105px;top:408px;width:470px;height:400px"></a></div></div>
 <script>const VAR=3;/*JS*/
 const CLAMP=[[453,247],[746,247],[843,247],[1125,247],[1245,247],[583,425,1],[984,388,1],[876,529],[984,631,1],[1076,457,1],[1180,388],[1310,388],[1424,490,1]];
 function round(q,R=20){let d="M"+q[0];for(let i=1;i<q.length;i++){if(i===q.length-1){d+="L"+q[i];continue}const n=(a,b)=>{const l=Math.hypot(b[0]-a[0],b[1]-a[1]),k=Math.min(R,l);return[b[0]-(b[0]-a[0])/l*k,b[1]-(b[1]-a[1])/l*k]};d+=`L${n(q[i-1],q[i])}Q${q[i]} ${n(q[i+1],q[i])}`}return d}
-function render(){const c=withWP(CASES[cur]),r=calc(c),imp=c.grid>0,exp=c.grid<0,night=!(r.pv>5);
+function render(){const c=withWB(withWP(CASES[cur])),r=calc(c),imp=c.grid>0,exp=c.grid<0,night=!(r.pv>5);
  $("fan").className="fan"+(c.wp>20?" on":"");$("fan").style.setProperty("--t",Math.max(1.9,4-c.wp/790).toFixed(1)+"s");
  $("fan").style.filter=$("img").style.filter=c.off?"brightness(.74) saturate(.9)":night?"brightness(.78) saturate(.92)":"none";
+ $("cable").className=c.car!=null?"on":"";$("cable").style.filter=$("img").style.filter;
  // Licht im Leitungsrohr: Körper, heller Kern, Impulse mit Schweif. Die Maske spart die Rohrschellen aus.
  const line=(q,w,col,rev,dim=1)=>{if(w==null||Math.abs(w)<=5)return"";const a=Math.abs(w),P=Math.round(132-Math.min(62,a/75)),v=62+Math.sqrt(a)*1.5,on=Math.min(1,.55+a/5000)*dim;
   const pts=q.map(x=>[...x]);if(rev)pts.reverse();const d=round(pts),e=[pts[0],pts[pts.length-1]];
@@ -49,6 +52,9 @@ function render(){const c=withWP(CASES[cur]),r=calc(c),imp=c.grid>0,exp=c.grid<0
   s+=`<g style="filter:drop-shadow(0 0 5px var(--${col}))">${q}</g>`}
  if(c.wp>20)s+=`<circle cx="1447" cy="708" r="76" fill="none" stroke="var(--heat)" stroke-width="9" opacity=".35" style="filter:blur(6px)"/><circle cx="1447" cy="708" r="76" fill="none" stroke="var(--heat)" stroke-width="2.5" opacity=".9"/>`;
  if(r.ww)s+=`<defs><linearGradient id="wg" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff7a2e" stop-opacity=".62"/><stop offset="1" stop-color="#ff7a2e" stop-opacity="0"/></linearGradient></defs><path class="wwg" d="M1118 726H1214V798Q1214 801 1211 801H1121Q1118 801 1118 798Z" fill="url(#wg)" style="mix-blend-mode:multiply"/>`;
+ // Wallbox: Ring und Kabel nach vorn aus dem Bild
+ if(c.car!=null){const w=c.wall>5,C=w?"load":"pv",d="M983.4 748L983.3 764 982.5 776 981 789 979.3 801 977 810 974.800 817 972.800 826 971 838 970.600 852 971.900 869 975.300 888 980 906",P=80;s+=`<g fill="none" stroke="var(--${C})"><circle cx="984.300" cy="693.500" r="9.700" stroke-width="7" opacity=".45" style="filter:blur(4px)"/><circle cx="984.300" cy="693.500" r="9.700" stroke-width="2.400"/></g>`;
+  if(w)s+=`<g style="--c:var(--load);--P:${P}px;--t:${(P/(62+Math.sqrt(c.wall)*1.1)).toFixed(2)}s"><path class="pw halo" d="${d}" style="opacity:.32;stroke-width:12"/><path class="pw tube" d="${d}" style="stroke-width:3.800"/>${[[44,.13],[32,.18],[21,.26],[11,.4],[5,.6]].map(([l,o])=>`<path class="pw pu" d="${d}" style="--l:${l}px;stroke-width:3.200;stroke-dasharray:${l} ${P-l};opacity:${o}"/>`).join("")}</g>`}
  if(c.off)s+=`<g stroke="#ff6b5e" stroke-width="4" stroke-linecap="round" style="filter:drop-shadow(0 0 7px #ff6b5e)"><path d="M1174 236l22 22M1196 236l-22 22"/></g>`;
  if(c.bad)s+=["M411 247H499","M583 331V516","M666 247H919","M985 327V446"].map(d=>`<path class="pw" d="${d}" stroke="#ff6b5e" stroke-width="3.5" stroke-dasharray=".1 13"/>`).join("");
  $("fx").innerHTML=s;
@@ -62,7 +68,7 @@ function render(){const c=withWP(CASES[cur]),r=calc(c),imp=c.grid>0,exp=c.grid<0
  const h=r.house,ss=r.src.filter(x=>h&&x[1]/h>.005),N={pv:"PV",batt:"Speicher",grid:"Netz"};
  o+=B("right:694px;top:402px",`<div class="nm">Haus</div><div class="v" style="font-size:46px;${h?"color:var(--load)":""}">${p(h)}</div><div class="s">${h==null?"Summe unvollständig":"aus "+ss.map(x=>N[x[0]]+(ss.length>1?` ${f(x[1]/h*100)} %`:"")).join(", ")}</div>`,"r");
  o+=B("right:192px;top:414px",`<div class="nm">Wärmepumpe</div>${r.aus?`<div class="v">Aus</div>`:V(p(c.wp),"heat",c.wp>5)}<div class="s">${c.bad?'<b class="warn">Störung</b>':r.aus?"in Bereitschaft":`<b>${t(c.heat)}</b> Wärme<br>COP ${f(r.cop,1)}, ${c.mode}`}</div>`,"r");
- o+=B("left:1018px;top:672px",`<div class="nm">Wallbox</div><div class="s"><b>${c.wall>5?t(c.wall):"frei"}</b></div>`);
+ o+=B("left:1018px;top:672px",`<div class="nm">Wallbox</div><div class="s"><b style="${c.wall>5?"color:var(--load)":""}">${c.wall>5?t(c.wall):c.car!=null?"angesteckt":"frei"}</b>${c.car!=null?`<br>Auto <b>${c.car} %</b>`:""}</div>`);
  o+=`<div class="ink"><div class="${r.hz?"a":""}">Heizkreis<b>${r.hz?"37,5":"28,1"} °C</b><i>${r.hz?"wird beheizt":""}</i></div><div class="${r.ww?"a":""}">Wasser<b>${r.ww?"49,2":"53,5"} °C</b><i>${r.ww?"lädt bis 54":""}</i></div></div>`;
  o+=`<div class="list">${r.cons.slice(1).map(x=>`<div class="${x[1]>5?"":"z"}"><span>${x[0]}</span><b>${t(x[1])}</b></div>`).join("")}</div>`;
  o+=`<div class="day">${[["Außen",f(c.out,1)+" °C"],...TODAY(c)].map((x,i)=>`<div>${x[0]}${i===1?" heute":""}<b>${x[1]}</b></div>`).join("")}</div>`;

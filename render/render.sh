@@ -4,11 +4,15 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p out
-javac -nowarn -d out RT.java Sym.java
+javac -nowarn -d out RT.java Car.java Sym.java
 rt() { java -cp out "$@"; }
 A=../assets
 rt RT 1920 110 $A/wall.jpg .8 .92
 rt -Dscene=wp RT 1920 100 $A/heat-pump.jpg .8 .92
+# Ladeplatz mit und ohne Auto, dazu der Ausschnitt der Technikwand mit abgewickeltem Kabel
+rt -Xmx3g -Dscene=ev RT 1920 80 $A/wallbox.jpg .8 .95
+rt -Xmx3g -Dscene=ev -Dcar=0 RT 1920 60 $A/wallbox-free.jpg .8 .95
+rt -Dcable=1 RT 1920 110 $A/wall-cable.jpg .8 .92 0 1060 740 1330 1080
 # Lüfter: leeres Gitter als Grund, Flügel einzeln (werden im Browser gedreht)
 rt -Dblades=0 RT 1920 80 $A/wall-fan-grille.jpg .8 .92 0 1640 754 1828 942
 rt -Dscene=wp -Dblades=0 RT 1920 80 $A/heat-pump-fan-grille.jpg .8 .92 0 50 674 298 922

@@ -57,6 +57,7 @@ npm test
 | --- | --- | --- |
 | Wall | `prototypes/src/wall.html` | The whole system on one page, landscape |
 | Heat pump | `prototypes/src/heat-pump.html` | Refrigerant loop, diverter valve, hot water tank, buffer tank, mixer, pump, radiator |
+| Wallbox | `prototypes/src/wallbox.html` | Charging power, phases, source of the power, session, an estate car with its battery level |
 | Tiles | `prototypes/src/cards.html` | The same data as tiles, also for phones |
 
 All numbers are sample values.
@@ -69,7 +70,7 @@ Then open `prototypes/dist/wall.html` in a browser. The buttons at the top switc
 
 ## How the images are made
 
-`render/RT.java` is a small path tracer without dependencies. It models both scenes in code, so there are no third-party images or 3D models. `bash render/render.sh` renders everything again (Java 17 or newer, a few minutes).
+`render/RT.java` is a small path tracer without dependencies. It models all scenes in code (`render/Car.java` holds the car), so there are no third-party images or 3D models. `bash render/render.sh` renders everything again (Java 17 or newer, a few minutes).
 
 Values, light and fan movement are drawn on top of the still image in the browser.
 

@@ -72,7 +72,7 @@ body{background:var(--bg);color:var(--text);font-family:Roboto,system-ui,sans-se
 .list{display:grid;gap:.5em;margin-top:.3em}
 @media (prefers-reduced-motion:reduce){.dots.on,.fan{animation:none}}
 </style></head><body>
-<div class="proto" role="toolbar" aria-label="Prototyp-Steuerung"><b><a style="color:inherit" href="cards.html" aria-current="page">1 Kästen</a></b><a style="color:inherit" href="wall.html">2 Technikwand</a><span class="sep"></span><span id="cases"></span><span class="sep"></span><span id="wps"></span><span class="sep"></span><span id="lay"></span></div>
+<div class="proto" role="toolbar" aria-label="Prototyp-Steuerung"><b><a style="color:inherit" href="cards.html" aria-current="page">1 Kästen</a></b><a style="color:inherit" href="wall.html">2 Technikwand</a><span class="sep"></span><span id="cases"></span><span class="sep"></span><span id="wps"></span><span class="sep"></span><span id="wbs"></span><span class="sep"></span><span id="lay"></span></div>
 <div id="wrap"><div id="stage"></div></div>
 <script>
 const ICON=/*ICONS*/{};
@@ -88,6 +88,10 @@ const WPM={auto:["WP wie Situation"],aus:["WP aus",0,0,"Aus"],heiz:["WP Heizung"
 let wpm="auto";
 function withWP(c){if(wpm==="auto"||c.bad)return c;const[,w,h,m]=WPM[wpm],d=w-c.wp,o={...c,wp:w,heat:h,mode:m};if(c.off||c.batt<-5)o.batt=c.batt-d;else o.grid=c.grid+d;
  if(o.batt>0&&c.batt<0){if(!c.off)o.grid-=o.batt,o.batt=0}return o}
+// Vorschau: Wallbox umschalten. Fürs Laden wird zuerst der Überschuss genommen, dann lädt der Speicher weniger, den Rest liefert das Netz.
+const WBM={frei:["Wallbox frei",0],steckt:["Auto angesteckt",0,54],pv:["Auto lädt 4,2 kW",4200,54],voll:["Auto lädt 11 kW",10900,62]};
+let wbm="frei";
+function withWB(c){const[,w,soc]=WBM[wbm];if(c.off||c.bad)return{...c,car:null};const o={...c,wall:w,car:soc??null};if(!w)return o;o.grid=c.grid+w;if(o.grid>0&&c.batt>0){const d=Math.min(o.grid,c.batt);o.grid-=d;o.batt=c.batt-d}return o}
 const MIN=5,CAP=15;
 const f=(v,d=0)=>v==null?"–":v.toLocaleString("de-DE",{minimumFractionDigits:d,maximumFractionDigits:d}).replace("-","−");
 const p=w=>w==null?"– <small>W</small>":Math.abs(w)>=1000?f(Math.abs(w)/1000,1)+" <small>kW</small>":f(Math.abs(w))+" <small>W</small>";
@@ -103,7 +107,7 @@ const P={W:400,H:1226,fs:12.5,top:[16,12,368,52],
 function path(q,r=14){let d=`M${q[0]}`;for(let i=1;i<q.length;i++){if(i<q.length-1){const[a,b,c]=[q[i-1],q[i],q[i+1]];const u=(m,n)=>{const l=Math.hypot(n[0]-m[0],n[1]-m[1])||1,k=Math.min(r,l/2);return[n[0]-(n[0]-m[0])/l*k,n[1]-(n[1]-m[1])/l*k]};d+=`L${u(a,b)}Q${b} ${u(c,b)}`}else d+=`L${q[i]}`}return d}
 let cur="sonne",lay="auto";
 function render(){
- const c=withWP(CASES[cur]),wrap=document.getElementById("wrap"),st=document.getElementById("stage");
+ const c=withWB(withWP(CASES[cur])),wrap=document.getElementById("wrap"),st=document.getElementById("stage");
  const port=lay==="hoch"||(lay==="auto"&&wrap.clientWidth<700),G=port?P:L;
  const pv=c.pv?c.pv[0]+c.pv[1]:null,ac=pv==null?null:pv-c.batt,house=pv==null?null:c.grid+ac;
  const known=c.wp+c.wall+c.other+c.cons.reduce((a,x)=>a+x[1],0),rest=house==null?null:Math.max(0,house-known);
@@ -128,7 +132,7 @@ function render(){
  const cons=[["Wallbox",c.wall,"car",0],...c.cons.map(x=>[...x,0]),["Weitere (9)",c.other,"dots",0],["Nicht erfasst",rest,"help",1]];
  let bus="",tl=[];
  if(port){o+=box("cons","on","load",head("plug","Verbraucher")+`<div class="list">${cons.map(x=>`<div class="bar" style="grid-template-columns:8em 1fr 4.4em"><span>${x[0]}</span><i><u style="width:${house?Math.min(100,(x[1]||0)/house*100):0}%"></u></i><span>${t(x[1])}</span></div>`).join("")}</div>`)}
- else{const T=G.tiles;cons.forEach((x,i)=>{const X=T.x+i*(T.w+T.g+7);o+=`<section class="n tile ${x[1]>5?"on":""} ${x[3]?"dash":""}" style="left:${X}px;top:${T.y}px;width:${T.w}px;height:${T.h}px;--c:var(--load)">${head(x[2],x[0])}<div class="v push">${p(x[1])}</div><div class="s">${house&&x[1]!=null?f(x[1]/house*100)+" % vom Haus":"&nbsp;"}</div></section>`;tl.push(["c"+i,[[1000,570],[1000,665],[X+T.w/2,665],[X+T.w/2,T.y]],x[1],"load"])})}
+ else{const T=G.tiles;cons.forEach((x,i)=>{const X=T.x+i*(T.w+T.g+7);o+=`<section class="n tile ${x[1]>5?"on":""} ${x[3]?"dash":""}" style="left:${X}px;top:${T.y}px;width:${T.w}px;height:${T.h}px;--c:var(--load)">${head(x[2],x[0])}<div class="v push">${p(x[1])}</div><div class="s">${x[0]==="Wallbox"?(c.car==null?"frei":`Auto ${c.car} %${c.wall?", lädt":", wartet"}`):house&&x[1]!=null?f(x[1]/house*100)+" % vom Haus":"&nbsp;"}</div></section>`;tl.push(["c"+i,[[1000,570],[1000,665],[X+T.w/2,665],[X+T.w/2,T.y]],x[1],"load"])})}
  const d=c.today;
  o+=box("day","","text2",head("sun","Heute","außen "+f(c.out,1)+" °C")+`<div class="facts push" style="grid-template-columns:repeat(3,1fr)">${[["PV",f(d[0],1)+" kWh"],["Eigenverbr.",d[1]==null?"–":f(d[1]*100)+" %"],["Autarkie",d[2]==null?"–":f(d[2]*100)+" %"],["Bezug",f(d[3],1)+" kWh"],["Einspeisung",f(d[4],1)+" kWh"],["Kosten",f(d[5],2)+" €"]].map(x=>`<div>${x[0]}<b>${x[1]}</b></div>`).join("")}</div>`);
  const e=G.l;
@@ -136,19 +140,21 @@ function render(){
  let s="";const seen=lines.map(([k,q,w,col])=>{const on=w!=null&&Math.abs(w)>5,D=path(q);return[on,`<path class="pipe ${on?"on":""} ${w==null?"unk":""}" style="--c:var(--${col})" d="${D}"/>`,`<path class="dots ${on?"on":""} ${w<0?"rev":""}" style="--t:${(1.5-Math.min(1.1,Math.sqrt(Math.abs(w||0))/65)).toFixed(2)}s" d="${D}"/>`]}).sort((a,b)=>a[0]-b[0]);
  s=seen.map(x=>x[1]).join("")+seen.map(x=>x[2]).join("");
  const[tx,ty,tw,th]=G.top,ok=!c.bad&&!c.off;
- const txt=c.off?(c.batt>=0?"Inselbetrieb: PV versorgt das Haus":"Inselbetrieb: PV und Speicher versorgen das Haus"):c.bad?"Wechselrichter-Werte fehlen, Netz und Verbraucher laufen weiter":exp?`Sonne deckt das Haus, ${t(c.grid)} gehen ins Netz`:imp?`${t(c.grid)} kommen aus dem Netz`:"Speicher versorgt das Haus";
+ const txt=c.off?(c.batt>=0?"Inselbetrieb: PV versorgt das Haus":"Inselbetrieb: PV und Speicher versorgen das Haus"):c.bad?"Wechselrichter-Werte fehlen, Netz und Verbraucher laufen weiter":exp?`Sonne deckt das Haus, ${t(c.grid)} gehen ins Netz`:imp?`${t(c.grid)} kommen aus dem Netz`:c.batt<-5?"Speicher versorgt das Haus":c.wall?"Sonne versorgt Haus und Auto":"Sonne versorgt das Haus";
  st.className=port?"port":"";st.style.cssText=`width:${G.W}px;height:${G.H}px;font-size:${G.fs}px`;
  st.innerHTML=`<svg class="pipes" width="${G.W}" height="${G.H}" aria-hidden="true">${s}</svg><div class="top" style="left:${tx}px;top:${ty}px;width:${tw}px;min-height:${th}px"><h1>Energie</h1><p>${txt}</p><span class="pill" style="--c:var(--${ok?"export":"bad"})">${ok?"Alles in Ordnung":c.off?"Stromausfall":"2 Störungen"}</span></div>`+o;
  fit(G,port);
  for(const b of document.querySelectorAll("[data-c]"))b.setAttribute("aria-pressed",b.dataset.c===cur);
  for(const b of document.querySelectorAll("[data-w]")){b.setAttribute("aria-pressed",b.dataset.w===wpm);b.disabled=!!c.bad}
+ for(const b of document.querySelectorAll("[data-b]")){b.setAttribute("aria-pressed",b.dataset.b===wbm);b.disabled=!!(c.bad||c.off)}
  for(const b of document.querySelectorAll("[data-l]"))b.setAttribute("aria-pressed",b.dataset.l===lay);
 }
 function srcText(c,pv,h){const net=Math.max(0,c.grid),bat=Math.max(0,-c.batt),sun=Math.max(0,h-net-bat),a=[["PV",sun],["Speicher",bat],["Netz",net]].filter(x=>x[1]/h>.005);return"aus "+a.map(x=>a.length>1?`${x[0]} ${f(x[1]/h*100)} %`:`<b>${x[0]}</b>`).join(", ")}
 function fit(G,port){const w=document.getElementById("wrap"),st=document.getElementById("stage");const k=port?Math.min(w.clientWidth/G.W,1.35):Math.min(w.clientWidth/G.W,w.clientHeight/G.H);st.style.transform=`scale(${k})`;st.style.left=Math.max(0,(w.clientWidth-G.W*k)/2)+"px";st.style.top=port?"0":Math.max(0,(w.clientHeight-G.H*k)/2)+"px"}
 document.getElementById("cases").innerHTML=Object.entries(CASES).map(([k,c])=>`<button data-c="${k}">${c.n}</button>`).join(" ");
 document.getElementById("wps").innerHTML=Object.entries(WPM).map(([k,v])=>`<button data-w="${k}">${v[0]}</button>`).join(" ");
+document.getElementById("wbs").innerHTML=Object.entries(WBM).map(([k,v])=>`<button data-b="${k}">${v[0]}</button>`).join(" ");
 document.getElementById("lay").innerHTML=[["auto","Automatisch"],["quer","Quer"],["hoch","Handy"]].map(x=>`<button data-l="${x[0]}">${x[1]}</button>`).join(" ");
-document.querySelector(".proto").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.c)cur=b.dataset.c;if(b.dataset.l)lay=b.dataset.l;if(b.dataset.w)wpm=b.dataset.w;render()});
+document.querySelector(".proto").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.c)cur=b.dataset.c;if(b.dataset.l)lay=b.dataset.l;if(b.dataset.w)wpm=b.dataset.w;if(b.dataset.b)wbm=b.dataset.b;render()});
 new ResizeObserver(render).observe(document.getElementById("wrap"));
 </script></body></html>
