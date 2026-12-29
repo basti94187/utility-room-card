@@ -3,7 +3,7 @@
 // One canvas instead of many animated SVG paths: cheaper on tablets, and a new value only changes the
 // speed, so pulses never jump. The loop rests while the card is not visible.
 
-import { CLAMPS, LINES, STAGE_H, STAGE_W, type LineName } from "./wall";
+import { STAGE_H, STAGE_W, type Clamp } from "./wall";
 
 export interface LineState {
   /** W, sign = direction (positive = as drawn in LINES) */
@@ -11,6 +11,8 @@ export interface LineState {
   color: string;
   /** 0..1, for lines that should stay in the background */
   dim?: number;
+  /** 1 = as thick as a conduit on the wall */
+  width?: number;
 }
 
 interface Track {
@@ -22,6 +24,7 @@ interface Track {
   phase: number;
   rgb: string;
   dim: number;
+  width: number;
 }
 
 const GAP = 100;
@@ -35,7 +38,7 @@ const toRgb = (hex: string) => {
 };
 
 export class FlowAnimation {
-  private tracks = new Map<LineName, Track>();
+  private tracks = new Map<string, Track>();
   private raf = 0;
   private last = 0;
   private visible = false;
@@ -45,9 +48,9 @@ export class FlowAnimation {
   private fanAngle = 0;
   private readonly still = matchMedia("(prefers-reduced-motion: reduce)");
 
-  constructor(private canvas: HTMLCanvasElement, private fan: HTMLElement) {
+  constructor(readonly canvas: HTMLCanvasElement, lines: Record<string, string>, private clamps: Clamp[], private fan?: HTMLElement | null) {
     const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    for (const [name, d] of Object.entries(LINES) as Array<[LineName, string]>) {
+    for (const [name, d] of Object.entries(lines)) {
       path.setAttribute("d", d);
       const length = path.getTotalLength();
       const n = Math.floor(length / STEP) + 1;
@@ -57,17 +60,18 @@ export class FlowAnimation {
         points[i * 2] = p.x;
         points[i * 2 + 1] = p.y;
       }
-      this.tracks.set(name, { points, length, power: 0, target: 0, alpha: 0, phase: 0, rgb: "255,255,255", dim: 1 });
+      this.tracks.set(name, { points, length, power: 0, target: 0, alpha: 0, phase: 0, rgb: "255,255,255", dim: 1, width: 1 });
     }
   }
 
-  update(lines: Partial<Record<LineName, LineState>>, fanSeconds: number): void {
+  update(lines: Partial<Record<string, LineState>>, fanSeconds: number): void {
     for (const [name, t] of this.tracks) {
       const l = lines[name];
       t.target = l?.power ?? 0;
       if (l) {
         t.rgb = toRgb(l.color);
         t.dim = l.dim ?? 1;
+        t.width = l.width ?? 1;
         if (t.alpha < 0.02) t.power = t.target; // fresh start: no run-up from 0
       }
     }
@@ -128,12 +132,12 @@ export class FlowAnimation {
         t.phase = (t.phase + (62 + Math.sqrt(w) * 1.5) * dt) % GAP;
         this.pulses(g, t, t.power < 0, t.alpha * t.dim * Math.min(1, 0.7 + w / 5000));
       }
-      for (const [x, y, vertical] of CLAMPS) g.clearRect(x - (vertical ? 9 : 3), y - (vertical ? 3 : 9), vertical ? 18 : 6, vertical ? 6 : 18);
+      for (const [x, y, vertical] of this.clamps) g.clearRect(x - (vertical ? 9 : 3), y - (vertical ? 3 : 9), vertical ? 18 : 6, vertical ? 6 : 18);
       this.fanSpeed += (this.fanTarget - this.fanSpeed) * (1 - Math.exp(-dt * 0.8)); // spins up and down gently
       if (this.fanTarget || this.fanSpeed > 1) {
         active = true;
         this.fanAngle = (this.fanAngle + this.fanSpeed * dt) % 360;
-        this.fan.style.transform = `rotate(${this.fanAngle.toFixed(2)}deg)`;
+        if (this.fan) this.fan.style.transform = `rotate(${this.fanAngle.toFixed(2)}deg)`;
       }
     }
     return active;
@@ -155,7 +159,7 @@ export class FlowAnimation {
         const [from, to] = [at(Math.max(0, a)), at(Math.min(t.length, b))];
         if (from === to) continue;
         g.strokeStyle = `rgba(${t.rgb},${(alpha * f * f * 0.95).toFixed(3)})`;
-        g.lineWidth = 5.4 - 2 * f;
+        g.lineWidth = (5.4 - 2 * f) * t.width;
         g.beginPath();
         g.moveTo(t.points[from * 2], t.points[from * 2 + 1]);
         const dir = to > from ? 1 : -1;

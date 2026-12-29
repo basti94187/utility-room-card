@@ -2,11 +2,40 @@
 //
 // undefined = not configured (the label is left out), null = configured but no value right now (shown as a dash).
 
-import type { Sources } from "./energy";
+import type { ChargedEnergy, Sources } from "./energy";
 import type { CardConfig, HomeAssistant } from "./types";
 
 export type Value = number | null | undefined;
 export type HeatPumpMode = "off" | "heating" | "hot_water" | "running" | "fault";
+
+export type ChargerState = "free" | "plugged" | "charging" | "done" | "fault" | "lost";
+export type Mix = Array<{ source: "pv" | "battery" | "grid"; share: number }>;
+
+export interface Charger {
+  state: ChargerState;
+  /** Show the car? */
+  car: boolean;
+  /** Does an entity tell whether a car is plugged in? */
+  plugKnown: boolean;
+  /** Text of the fault, empty if the entity only says yes or no */
+  faultText: string;
+  phases: Array<{ current: Value; voltage: Value }>;
+  maxCurrent: number;
+  from: Mix;
+  sessionEnergy: Value;
+  /** Minutes */
+  sessionTime: Value;
+  /** Energy of the session at the price of the grid */
+  sessionCost: Value;
+  total: Value;
+  temperature: Value;
+  charged: ChargedEnergy;
+  soc: Value;
+  range: Value;
+  target: Value;
+  capacity: Value;
+  ready?: { at: Date; estimated: boolean };
+}
 
 export interface Item {
   name: string;
@@ -41,11 +70,12 @@ export interface Model {
   /** undefined = unknown */
   gridDown: boolean | null | undefined;
   house: Value;
-  houseFrom: Array<{ source: "pv" | "battery" | "grid"; share: number }>;
+  houseFrom: Mix;
   /** Hours the battery alone lasts at the current consumption */
   reserve: Value;
   heatPump: { power: Value; heat: Value; cop: Value; mode?: HeatPumpMode; fan: Value; heating: Value; water: Value; target: Value };
   wallbox: Value;
+  charger: Charger;
   consumers: Item[];
   others: { count: number; power: number } | undefined;
   unmeasured: Value;
@@ -59,6 +89,8 @@ const DEAD = new Set(["unavailable", "unknown", "none", ""]);
 /** Below this a line counts as idle. */
 export const IDLE_W = 5;
 const HEAT_PUMP_ON_W = 100;
+/** A plugged car draws a few watts without charging. */
+const CHARGING_W = 100;
 
 function raw(hass: HomeAssistant, id?: string): string | null | undefined {
   if (!id) return undefined;
@@ -91,7 +123,7 @@ const neg = (v: Value): Value => (typeof v === "number" ? -v || 0 : v);
 /** Is a fault entity (binary sensor, error text, error number) reporting something? */
 export function isFault(state: string | null | undefined): boolean {
   if (state === null || state === undefined) return false;
-  return !["off", "ok", "0", "0.0", "no", "none", "normal", "no error", "no alarm", "keine", "false", "[]"].includes(state.trim().toLowerCase());
+  return !["off", "ok", "0", "0.0", "no", "none", "normal", "no error", "no alarm", "keine", "false", "[]"].includes(state.trim().toLowerCase().replace(/_/g, " "));
 }
 
 export function isGridDown(state: string | null | undefined, downState?: string): boolean | null | undefined {
@@ -112,6 +144,87 @@ export function heatPumpMode(text: string | null | undefined, power: Value, faul
   return typeof power === "number" ? "running" : undefined;
 }
 
+/** kWh, whatever the unit of the entity. */
+function kwh(hass: HomeAssistant, id?: string | number): Value {
+  const v = num(hass, id);
+  if (typeof v !== "number" || typeof id === "number") return v;
+  const unit = hass.states[id!]?.attributes.unit_of_measurement;
+  return unit === "Wh" ? v / 1000 : unit === "MWh" ? v * 1000 : v;
+}
+
+/** Minutes, from a number with a unit or from "h:mm:ss". */
+function minutes(hass: HomeAssistant, id?: string): Value {
+  const s = raw(hass, id);
+  if (s === undefined || s === null) return s;
+  const clock = /^(\d+):(\d\d)(?::(\d\d))?$/.exec(s);
+  if (clock) return Number(clock[1]) * 60 + Number(clock[2]) + Number(clock[3] ?? 0) / 60;
+  const v = Number(s);
+  if (!Number.isFinite(v)) return null;
+  const unit = hass.states[id!]?.attributes.unit_of_measurement;
+  return unit === "h" ? v * 60 : unit === "d" ? v * 1440 : unit === "min" ? v : v / 60;
+}
+
+export function isPlugged(state: string | null | undefined): boolean | null | undefined {
+  if (state === null || state === undefined) return state;
+  return !/^(off|0|false|no|nein|idle|a)$|not.?connected|disconnected|unplugged|no.?(car|vehicle)|getrennt|kein|nicht/.test(state.trim().toLowerCase());
+}
+
+export const isPureSun = (from: Mix): boolean => from.length === 1 && from[0].source === "pv";
+
+/** The rest of the house comes first: the car gets what is left of the sun, then battery, then grid. */
+export function chargerMix(house: Value, from: Mix, power: Value): Mix {
+  if (typeof house !== "number" || typeof power !== "number" || power <= IDLE_W || house <= 0) return [];
+  const has = (s: Mix[number]["source"]) => (from.find((x) => x.source === s)?.share ?? 0) * house;
+  const p = Math.min(power, house);
+  const grid = Math.min(p, has("grid"));
+  const battery = Math.min(p - grid, has("battery"));
+  const parts = [["pv", p - grid - battery], ["battery", battery], ["grid", grid]] as const;
+  return parts.filter(([, w]) => w / p > 0.005).map(([source, w]) => ({ source, share: w / p }));
+}
+
+function buildCharger(hass: HomeAssistant, c: CardConfig, power: Value, house: Value, from: Mix, price: Value, charged: ChargedEnergy, now: number): Charger {
+  const faultRaw = raw(hass, c.wallbox_fault);
+  const fault = isFault(faultRaw);
+  const status = (raw(hass, c.wallbox_status) ?? "").toLowerCase();
+  const charging = typeof power === "number" && power > CHARGING_W;
+  const soc = num(hass, c.car_soc);
+  const target = num(hass, c.car_target);
+  const capacity = kwh(hass, c.car_capacity);
+  const plugged = isPlugged(raw(hass, c.wallbox_plugged));
+  const car = charging || (plugged ?? false);
+  const full = typeof soc === "number" && soc >= (target ?? 100);
+  const done = car && (full || /complete|finish|fertig|\bdone\b|\bfull\b|beendet/.test(status));
+  const sessionEnergy = kwh(hass, c.wallbox_session_energy);
+
+  let ready: Charger["ready"];
+  const at = raw(hass, c.car_ready);
+  if (charging && at && Number.isFinite(Date.parse(at))) ready = { at: new Date(at), estimated: false };
+  else if (charging && !c.car_ready && typeof soc === "number" && typeof capacity === "number" && soc < (target ?? 100)) {
+    ready = { at: new Date(now + ((((target ?? 100) - soc) / 100) * capacity * 3.6e9) / (power as number)), estimated: true };
+  }
+  const text = fault && faultRaw && !/^(on|true|1)$/i.test(faultRaw.trim()) ? (hass.formatEntityState?.(hass.states[c.wallbox_fault!]) ?? faultRaw.replace(/_/g, " ")) : "";
+  return {
+    state: fault ? "fault" : charging ? "charging" : power === null ? "lost" : done ? "done" : car ? "plugged" : "free",
+    car,
+    plugKnown: typeof plugged === "boolean",
+    faultText: text && text[0].toUpperCase() + text.slice(1),
+    phases: ([1, 2, 3] as const).map((n) => ({ current: num(hass, c[`wallbox_current_${n}`]), voltage: num(hass, c[`wallbox_voltage_${n}`]) })).filter((p) => p.current !== undefined || p.voltage !== undefined),
+    maxCurrent: num(hass, c.wallbox_max_current) || 16,
+    from: chargerMix(house, from, power),
+    sessionEnergy,
+    sessionTime: minutes(hass, c.wallbox_session_duration),
+    sessionCost: typeof sessionEnergy === "number" && typeof price === "number" ? sessionEnergy * price : undefined,
+    total: kwh(hass, c.wallbox_energy),
+    temperature: num(hass, c.wallbox_temperature),
+    charged,
+    soc,
+    range: num(hass, c.car_range),
+    target,
+    capacity,
+    ready,
+  };
+}
+
 export function todayValues(v: Record<string, number>, s: Sources, price: Value): Today {
   const get = (id?: string) => (id ? v[id] : undefined);
   const solar = s.solarEnergy.some((id) => v[id] !== undefined) ? s.solarEnergy.reduce((a, id) => a + (v[id] ?? 0), 0) : undefined;
@@ -129,7 +242,7 @@ export function todayValues(v: Record<string, number>, s: Sources, price: Value)
   };
 }
 
-export function buildModel(hass: HomeAssistant, c: CardConfig, src: Sources, todayKWh: Record<string, number> = {}): Model {
+export function buildModel(hass: HomeAssistant, c: CardConfig, src: Sources, todayKWh: Record<string, number> = {}, charged: ChargedEnergy = {}, now = Date.now()): Model {
   const pv = c.solar_power ? watts(hass, c.solar_power) : sum(src.solarPower.map((id) => watts(hass, id)));
   const strings = ([1, 2] as const)
     .map((n) => {
@@ -162,7 +275,7 @@ export function buildModel(hass: HomeAssistant, c: CardConfig, src: Sources, tod
   let house = watts(hass, c.house_power);
   if (house === undefined && grid !== undefined) house = grid === null || dc === null ? null : Math.max(0, grid + (dc ?? 0));
 
-  const houseFrom: Model["houseFrom"] = [];
+  const houseFrom: Mix = [];
   if (typeof house === "number" && house > IDLE_W) {
     const g = Math.min(house, Math.max(0, grid ?? 0));
     const b = Math.min(house - g, Math.max(0, -(battery ?? 0)));
@@ -176,9 +289,11 @@ export function buildModel(hass: HomeAssistant, c: CardConfig, src: Sources, tod
   const mode = heatPumpMode(raw(hass, c.heat_pump_mode), hpPower, hpFault);
   const running = mode === "heating" || mode === "hot_water" || mode === "running";
   const wallbox = watts(hass, c.wallbox_power);
+  const price = num(hass, src.price);
+  const charger = buildCharger(hass, c, wallbox, house, houseFrom, price, charged, now);
 
   // Consumers: own list or energy dashboard, without the devices that hang on the wall themselves.
-  const skip = new Set([c.heat_pump_power, c.wallbox_power, ...(c.exclude_consumers ?? [])].filter(Boolean) as string[]);
+  const skip = new Set([c.heat_pump_power, c.wallbox_power, c.wallbox_energy, ...(c.exclude_consumers ?? [])].filter(Boolean) as string[]);
   const list: Item[] = c.consumers?.length
     ? c.consumers.map((x) => (typeof x === "string" ? { entity: x } : x) as { entity: string; name?: string }).map((x) => ({ entity: x.entity, name: x.name ?? hass.states[x.entity]?.attributes.friendly_name ?? x.entity, power: watts(hass, x.entity) }))
     : src.consumers.filter((x) => x.power && !skip.has(x.power) && !(x.energy && skip.has(x.energy))).map((x) => ({ entity: x.power, name: x.name, power: watts(hass, x.power) }));
@@ -195,7 +310,7 @@ export function buildModel(hass: HomeAssistant, c: CardConfig, src: Sources, tod
   // Several values of the system missing at once: the connection to the inverter is gone.
   const lost = [pv, battery, soc].filter((v) => v !== undefined);
   const inverterLost = lost.length > 0 && lost.every((v) => v === null);
-  const faults = Number(inverterFault || inverterLost) + Number(hpFault);
+  const faults = Number(inverterFault || inverterLost) + Number(hpFault) + Number(charger.state === "fault");
 
   return {
     pv,
@@ -225,11 +340,12 @@ export function buildModel(hass: HomeAssistant, c: CardConfig, src: Sources, tod
       target: num(hass, c.hot_water_target),
     },
     wallbox,
+    charger,
     consumers,
     others: rest.length ? { count: rest.length, power: rest.reduce((a, x) => a + (x.power as number), 0) } : undefined,
     unmeasured,
     outdoor: num(hass, c.outdoor_temperature),
-    today: todayValues(todayKWh, src, num(hass, src.price)),
+    today: todayValues(todayKWh, src, price),
     state: down ? "outage" : faults ? "fault" : "ok",
     faults,
   };

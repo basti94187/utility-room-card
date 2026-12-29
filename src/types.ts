@@ -10,6 +10,7 @@ export interface HomeAssistant {
   states: Record<string, HassEntity>;
   language?: string;
   locale?: { language?: string };
+  formatEntityState?(entity: HassEntity): string;
   callWS<T = unknown>(msg: Record<string, unknown>): Promise<T>;
 }
 
@@ -62,6 +63,33 @@ export interface CardConfig {
   hot_water_target?: string;
 
   wallbox_power?: string;
+  /** Is a car plugged in? */
+  wallbox_plugged?: string;
+  /** Text such as "charging" or "finished" */
+  wallbox_status?: string;
+  wallbox_fault?: string;
+  wallbox_current_1?: string;
+  wallbox_current_2?: string;
+  wallbox_current_3?: string;
+  wallbox_voltage_1?: string;
+  wallbox_voltage_2?: string;
+  wallbox_voltage_3?: string;
+  /** A per phase: entity or number */
+  wallbox_max_current?: string | number;
+  wallbox_session_energy?: string;
+  wallbox_session_duration?: string;
+  /** Total meter, also used for today and this month */
+  wallbox_energy?: string;
+  wallbox_temperature?: string;
+
+  car_soc?: string;
+  car_range?: string;
+  /** %: entity or number */
+  car_target?: string | number;
+  /** kWh: entity or number */
+  car_capacity?: string | number;
+  /** Time when charging will be finished. Empty = estimated */
+  car_ready?: string;
 
   consumers?: Array<string | { entity: string; name?: string }>;
   exclude_consumers?: string[];

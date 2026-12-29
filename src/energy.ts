@@ -81,3 +81,25 @@ export async function fetchToday(hass: HomeAssistant, s: Sources): Promise<Recor
   for (const id of ids) if (res?.[id]?.length) out[id] = res[id].reduce((a, r) => a + (r.change ?? 0), 0);
   return out;
 }
+
+export interface ChargedEnergy {
+  today?: number;
+  month?: number;
+}
+
+/** kWh charged today and since the first of the month, from the total meter of the wallbox. */
+export async function fetchCharged(hass: HomeAssistant, id: string, now = new Date()): Promise<ChargedEnergy> {
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const res = await hass.callWS<Record<string, Array<{ start: number | string; change?: number | null }>>>({
+    type: "recorder/statistics_during_period",
+    start_time: new Date(now.getFullYear(), now.getMonth(), 1).toISOString(),
+    statistic_ids: [id],
+    period: "day",
+    types: ["change"],
+    units: { energy: "kWh" },
+  });
+  const rows = res?.[id];
+  if (!rows?.length) return {};
+  const add = (list: typeof rows) => list.reduce((a, r) => a + (r.change ?? 0), 0);
+  return { today: add(rows.filter((r) => new Date(r.start).getTime() >= midnight)), month: add(rows) };
+}

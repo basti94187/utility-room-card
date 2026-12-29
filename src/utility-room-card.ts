@@ -2,14 +2,16 @@ import { LitElement, html, nothing, svg, type PropertyValues, type TemplateResul
 import { customElement, property, query, state } from "lit/decorators.js";
 import wallImage from "../assets/wall.jpg";
 import bladesImage from "../assets/wall-fan-blades.png";
+import cableImage from "../assets/wall-cable.jpg";
 import grilleImage from "../assets/wall-fan-grille.jpg";
-import { NO_SOURCES, fetchSources, fetchToday, type Sources } from "./energy";
+import { NO_SOURCES, fetchCharged, fetchSources, fetchToday, type ChargedEnergy, type Sources } from "./energy";
 import { FlowAnimation, type LineState } from "./flow";
 import { formatter, translator, type Format, type T } from "./i18n";
 import { IDLE_W, buildModel, fanSeconds, type Model, type Value } from "./model";
 import { styles } from "./styles";
 import { fireEvent, type CardConfig, type HomeAssistant } from "./types";
 import { AREAS, CLAMPS, COLORS, LINES, STAGE_H, STAGE_W, WINDOWS, type AreaName, type ColorName, type LineName } from "./wall";
+import { CHARGER_COLOR, WALLBOX_CLAMPS, WALLBOX_LINES, renderWallbox, renderWallboxRows, wallboxLines, type DetailContext } from "./wallbox";
 
 export const CARD_TAG = "utility-room-card";
 const NARROW_PX = 620;
@@ -29,10 +31,14 @@ export class UtilityRoomCard extends LitElement {
   @state() private config?: CardConfig;
   @state() private sources: Sources = NO_SOURCES;
   @state() private today: Record<string, number> = {};
+  @state() private charged: ChargedEnergy = {};
+  @state() private view: "wall" | "wallbox" = "wall";
   @state() private scale = 0;
   @state() private narrow = false;
   @query("canvas") private canvas?: HTMLCanvasElement;
   @query(".blades") private blades?: HTMLElement;
+
+  private onScreen = true;
 
   private flow?: FlowAnimation;
   private size?: ResizeObserver;
@@ -51,7 +57,10 @@ export class UtilityRoomCard extends LitElement {
   setConfig(config: CardConfig): void {
     if (!config || typeof config !== "object") throw new Error("Invalid configuration");
     if (config.consumers !== undefined && !Array.isArray(config.consumers)) throw new Error("consumers must be a list");
+    if (config.wallbox_energy !== this.config?.wallbox_energy) this.charged = {};
     this.config = config;
+    if (!config.wallbox_power) this.view = "wall";
+    if (config.wallbox_energy && this.hass) void this.loadCharged();
   }
 
   getCardSize(): number {
@@ -66,10 +75,16 @@ export class UtilityRoomCard extends LitElement {
     super.connectedCallback();
     this.size = new ResizeObserver(() => this.fit());
     this.size.observe(this);
-    this.seen = new IntersectionObserver((e) => this.flow?.setVisible(e[e.length - 1].isIntersecting));
+    this.seen = new IntersectionObserver((e) => {
+      this.onScreen = e[e.length - 1].isIntersecting;
+      this.flow?.setVisible(this.onScreen);
+    });
     this.seen.observe(this);
     window.addEventListener("resize", this.fit);
-    this.timer = window.setInterval(() => this.load(), REFRESH_MS);
+    this.timer = window.setInterval(() => {
+      void this.load();
+      void this.loadCharged();
+    }, REFRESH_MS);
   }
 
   disconnectedCallback(): void {
@@ -108,9 +123,23 @@ export class UtilityRoomCard extends LitElement {
     }
   }
 
+  private async loadCharged(): Promise<void> {
+    const id = this.config?.wallbox_energy;
+    if (!this.hass || !id) return;
+    try {
+      const charged = await fetchCharged(this.hass, id);
+      if (this.config?.wallbox_energy === id) this.charged = charged;
+    } catch {
+      // No statistics for this meter: today and this month are left out.
+    }
+  }
+
   protected willUpdate(changed: PropertyValues): void {
     if (changed.has("layout") && this.layout === "panel") this.isPanel = true;
-    if (changed.has("hass") && !changed.get("hass") && this.hass) void this.load();
+    if (changed.has("hass") && !changed.get("hass") && this.hass) {
+      void this.load();
+      void this.loadCharged();
+    }
   }
 
   protected shouldUpdate(changed: PropertyValues): boolean {
@@ -132,12 +161,18 @@ export class UtilityRoomCard extends LitElement {
   }
 
   protected updated(): void {
-    if (!this.flow && this.canvas && this.blades) {
-      this.flow = new FlowAnimation(this.canvas, this.blades);
-      this.flow.setVisible(true);
+    // Each view has its own canvas, so a change of view starts a new animation.
+    if (this.canvas && this.flow?.canvas !== this.canvas) {
+      this.flow?.setVisible(false);
+      this.flow = this.view === "wallbox" ? new FlowAnimation(this.canvas, WALLBOX_LINES, WALLBOX_CLAMPS) : new FlowAnimation(this.canvas, LINES, CLAMPS, this.blades);
+      this.flow.setVisible(this.onScreen);
       this.fit();
     }
     if (this.flow && this.model) {
+      if (this.view === "wallbox") {
+        this.flow.update(wallboxLines(this.model), 0);
+        return;
+      }
       const lines: Partial<Record<LineName, LineState>> = {};
       for (const l of this.lines(this.model)) lines[l.name] = l;
       this.flow.update(lines, fanSeconds(this.model.heatPump));
@@ -162,6 +197,7 @@ export class UtilityRoomCard extends LitElement {
     add("house", m.house, "load");
     if (typeof m.house === "number") add("sockets", m.house - (hp.power ?? 0) - (m.wallbox ?? 0), "load");
     add("wallbox", m.wallbox, "load");
+    if (m.charger.state === "charging") out.push({ name: "cable", power: m.wallbox as number, colorName: "load", color: COLORS.load, width: 0.65 });
     add("heat_pump", on || (hp.power ?? 0) > 100 ? hp.power : 0, "load");
     add("heat_flow", heat, "heat");
     add("heat_return", heat * 0.6, "return", 0.6);
@@ -173,13 +209,21 @@ export class UtilityRoomCard extends LitElement {
     const language = this.hass.locale?.language ?? this.hass.language;
     const t = translator(language);
     const f = formatter(language);
-    const m = (this.model = buildModel(this.hass, this.config, this.sources, this.today));
+    const m = (this.model = buildModel(this.hass, this.config, this.sources, this.today, this.charged));
+    if (this.view === "wallbox") {
+      const context: DetailContext = { config: this.config, t, f, more: (id) => this.more(id), close: () => this.show("wall") };
+      return html`<ha-card class=${this.narrow ? "narrow" : ""} @keydown=${(e: KeyboardEvent) => e.key === "Escape" && this.show("wall")}>
+        <div class="fit" style="width:${STAGE_W * this.scale}px;height:${STAGE_H * this.scale}px"><div class="stage" style="transform:scale(${this.scale})">${renderWallbox(m, context)}</div></div>
+        ${this.narrow ? renderWallboxRows(m, context) : nothing}
+      </ha-card>`;
+    }
     const night = m.pv !== undefined && !active(m.pv);
     return html`<ha-card class=${this.narrow ? "narrow" : ""}>
       <div class="fit" style="width:${STAGE_W * this.scale}px;height:${STAGE_H * this.scale}px">
         <div class="stage ${m.state === "outage" ? "outage" : night ? "night" : ""}" style="transform:scale(${this.scale})">
           <img src=${wallImage} alt="" />
           <div class="fan" style="background-image:url(${grilleImage})"><div class="slats"><div class="blades" style="background-image:url(${bladesImage})"></div></div></div>
+          <div class="cable ${m.charger.car ? "on" : ""}" style="background-image:url(${cableImage})"></div>
           ${this.renderLight(m)}
           <canvas></canvas>
           ${this.renderAreas(t)} ${this.renderLabels(m, t, f)}
@@ -198,6 +242,7 @@ export class UtilityRoomCard extends LitElement {
     const running = fanSeconds(hp) > 0;
     const missing: LineName[] = m.inverterFault && m.pv === null ? ["solar", "battery", "ac"] : [];
     if (m.house === null) missing.push("house");
+    const charger = m.wallbox === undefined ? undefined : CHARGER_COLOR[m.charger.state];
     const steps = typeof m.soc === "number" ? m.soc * 0.12 : 0;
     const low = typeof m.soc === "number" && m.soc <= Math.max(15, m.minSoc);
     const flowing = active(m.battery) ? Math.sign(m.battery) : 0;
@@ -214,9 +259,11 @@ export class UtilityRoomCard extends LitElement {
         const strength = l ? Math.min(1, 0.6 + Math.abs(l.power) / 5000) * (l.dim ?? 1) : 0;
         return svg`<g class="line ${l ? "on" : ""}" style="--c:${l?.color ?? "transparent"};opacity:${strength}">
           <path class="halo" d=${LINES[name]}></path>
-          <g mask="url(#clamps)"><path class="tube" d=${LINES[name]}></path><path class="core" d=${LINES[name]}></path></g>
+          <g mask="url(#clamps)"><path class="tube" style=${name === "cable" ? "stroke-width:3.8" : ""} d=${LINES[name]}></path><path class="core" d=${LINES[name]}></path></g>
         </g>`;
       })}
+      ${charger && charger !== "solar" ? svg`<circle cx="984.3" cy="693.5" r="9.7" fill="none" stroke=${COLORS[charger]} stroke-width="7" opacity=".45" style="filter:blur(4px)"></circle>` : nothing}
+      ${charger ? svg`<circle cx="984.3" cy="693.5" r="9.7" fill="none" stroke=${COLORS[charger]} stroke-width="2.4"></circle>` : nothing}
       ${missing.map((name) => svg`<path class="lost" d=${LINES[name]}></path>`)}
       ${m.inverter !== undefined || m.inverterFault ? lit(564, 208, 32, 3, m.inverterFault ? COLORS.bad : COLORS.export) : nothing}
       ${typeof m.gridDown === "boolean" ? lit(978, 196, 18, 3, m.gridDown ? COLORS.bad : COLORS.export) : nothing}
@@ -318,7 +365,7 @@ export class UtilityRoomCard extends LitElement {
       ${m.house === undefined ? nothing : html`<div class="label right" style="right:694px;top:402px">
         <div class="name">${t("house")}</div>${big(m.house, "load", 46)}<div class="sub">${x.house}</div></div>`}
       ${rows.length ? html`<div class="consumers">${rows.map((r) => html`<button class=${active(r.power) ? "" : "idle"} ?disabled=${!r.entity} @click=${() => this.more(r.entity)}><span>${r.name}</span><b>${f.p(r.power)}</b></button>`)}</div>` : nothing}
-      ${m.wallbox === undefined ? nothing : html`<div class="label" style="left:1018px;top:672px"><div class="name">${t("wallbox")}</div><div class="sub"><b>${active(m.wallbox) ? f.p(m.wallbox) : m.wallbox === null ? "–" : t("free")}</b></div></div>`}
+      ${m.wallbox === undefined ? nothing : html`<div class="label" style="left:1018px;top:672px"><div class="name">${t("wallbox")}</div><div class="sub"><b class=${m.charger.state === "fault" ? "bad" : ""}>${this.chargerText(m, t, f)}</b>${m.charger.car && typeof m.charger.soc === "number" ? html`<br />${t("car")} <b>${f.pct(m.charger.soc / 100)}</b>` : nothing}</div></div>`}
       ${hp.power === undefined && hp.mode === undefined ? nothing : html`<div class="label right" style="right:192px;top:414px">
         <div class="name">${t("heat_pump")}</div>
         ${hp.mode === "off" ? html`<div class="value">${t("off")}</div><div class="sub">${typeof hp.power === "number" ? `${f.p(hp.power)} ` : ""}${t("standby")}</div>`
@@ -328,6 +375,11 @@ export class UtilityRoomCard extends LitElement {
         ${hp.water === undefined ? nothing : html`<div class=${hp.mode === "hot_water" ? "on" : ""}>${t("water")}<b>${deg(hp.water)}</b>${hp.mode === "hot_water" && typeof hp.target === "number" ? html`<i>${t("up_to", deg(hp.target, 0))}</i>` : nothing}</div>`}
       </div>
       ${stats.length ? html`<div class="today">${stats.map(([k, v]) => html`<div>${k}<b>${v}</b></div>`)}</div>` : nothing}`;
+  }
+
+  private chargerText(m: Model, t: T, f: Format): string {
+    const s = m.charger.state;
+    return s === "charging" ? f.p(m.wallbox) : s === "fault" ? t("fault") : s === "lost" ? "–" : s === "done" ? t("short_done") : s === "plugged" ? t("plugged") : t(m.charger.plugKnown ? "free" : "ready");
   }
 
   private entities(): Record<AreaName, string | undefined> {
@@ -351,7 +403,7 @@ export class UtilityRoomCard extends LitElement {
     const ids = this.entities();
     return html`${(Object.keys(AREAS) as AreaName[]).filter((a) => ids[a]).map((a) => {
       const [x, y, w, h] = AREAS[a];
-      return html`<button class="area" aria-label=${names[a]} style="left:${x}px;top:${y}px;width:${w}px;height:${h}px" @click=${() => this.more(ids[a])}></button>`;
+      return html`<button class="area" data-area=${a} aria-label=${names[a]} style="left:${x}px;top:${y}px;width:${w}px;height:${h}px" @click=${() => (a === "wallbox" ? this.show("wallbox") : this.more(ids[a]))}></button>`;
     })}`;
   }
 
@@ -367,13 +419,21 @@ export class UtilityRoomCard extends LitElement {
     add(t("house"), x.house, m.house, ids.house);
     add(t("heat_pump"), x.mode, hp.power, ids.heat_pump);
     add(t("water"), "", hp.water, ids.water, `${f.n(hp.water, 1)} °C`);
-    add(t("wallbox"), "", m.wallbox, ids.wallbox);
+    add(t("wallbox"), m.wallbox === undefined || m.charger.state === "charging" ? "" : this.chargerText(m, t, f), m.wallbox, ids.wallbox);
     if (x.reserve) rows.push([t("backup"), "", x.reserve, ids.backup]);
     return html`<div class="rows">
       <header><h2>${this.config!.title ?? t("title")}</h2><div class="state" style="--c:var(--${m.state === "ok" ? "export" : "bad"})"><i></i>${this.stateText(m, t)}</div></header>
       <p>${this.sentence(m, t, f)}</p>
-      ${rows.map(([name, sub, value, id]) => html`<button ?disabled=${!id} @click=${() => this.more(id)}><span>${name}${sub ? html`<small>${sub}</small>` : nothing}</span><b>${value}</b></button>`)}
+      ${rows.map(([name, sub, value, id]) => html`<button ?disabled=${!id} @click=${() => (id && id === ids.wallbox ? this.show("wallbox") : this.more(id))}><span>${name}${sub ? html`<small>${sub}</small>` : nothing}</span><b>${value}</b></button>`)}
     </div>`;
+  }
+
+  /** Changes the view and moves the keyboard focus along. */
+  private async show(view: "wall" | "wallbox"): Promise<void> {
+    this.view = view;
+    await this.updateComplete;
+    const target = view === "wallbox" ? (this.narrow ? ".rows .back" : ".back") : `.area[data-area="wallbox"]`;
+    this.renderRoot.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
   }
 
   private more(entityId?: string): void {

@@ -22,6 +22,29 @@ export const styles = css`
   .slats { position: absolute; inset: 0; --m: linear-gradient(transparent 1.5px, #000 2.4px calc(100% - 2.4px), transparent calc(100% - 1.5px)) 0 -18.19px / 100% 10.895px; -webkit-mask: var(--m); mask: var(--m); }
   .blades { position: absolute; left: -.06px; top: .61px; width: 156px; height: 156px; background-size: 100% 100%; opacity: .6; will-change: transform; }
 
+  .cable { position: absolute; left: 883.33px; top: 616.67px; width: 225px; height: 283.33px; background-size: 100% 100%; opacity: 0; transition: opacity .8s, filter 1.2s; --m: linear-gradient(90deg, transparent, #000 10px calc(100% - 10px), transparent); -webkit-mask: var(--m); mask: var(--m); }
+  .cable.on { opacity: 1; }
+  .night .cable { filter: brightness(.78) saturate(.92); }
+  .outage .cable { filter: brightness(.72) saturate(.9); }
+
+  .stage { animation: enter .35s ease-out; }
+  @keyframes enter { from { opacity: 0; } }
+  .stage > .car { opacity: 0; transition: opacity 1.1s; }
+  .stage > .car.on { opacity: 1; }
+  .breathe { animation: breathe 2.8s ease-in-out infinite; }
+  @keyframes breathe { 50% { opacity: .45; } }
+  .field { pointer-events: auto; text-align: left; line-height: inherit; border-radius: 10px; }
+  .label > .name, .label > .value, .label > .sub { display: block; }
+  .screen { transform: translateX(-50%); font-weight: 500; }
+  .mix { display: flex; gap: 3px; width: 430px; max-width: 100%; height: 7px; margin: 9px 0 7px; }
+  .mix i { border-radius: 9px; }
+  .phases { display: grid; grid-template-columns: 26px 190px 66px 60px; gap: 9px 12px; align-items: center; font-size: 15.5px; color: var(--text-2); margin: 8px 0 10px; }
+  .phases i { height: 5px; border-radius: 9px; background: rgba(255,255,255,.13); overflow: hidden; }
+  .phases u { display: block; height: 100%; border-radius: 9px; background: var(--load); transition: width .8s; }
+  .phases b { font-weight: 500; color: var(--text); text-align: right; }
+  .back { width: 48px; height: 48px; margin: -12px -4px -12px -12px; border-radius: 50%; display: grid; place-items: center; align-self: center; pointer-events: auto; flex: none; }
+  .back svg { width: 26px; height: 26px; }
+
   .line { opacity: 0; transition: opacity .8s; }
   .line.on { opacity: 1; }
   .line path { fill: none; stroke-linejoin: round; }
@@ -68,8 +91,8 @@ export const styles = css`
 
   button { font: inherit; color: inherit; background: none; border: none; padding: 0; margin: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .area { position: absolute; border-radius: 14px; }
-  .area:focus-visible, .consumers button:focus-visible, .rows button:focus-visible { outline: 2px solid var(--battery); outline-offset: 1px; }
-  @media (hover: hover) { .area:hover { background: rgba(255,255,255,.035); } }
+  .back:focus-visible, .field:focus-visible, .area:focus-visible, .consumers button:focus-visible, .rows button:focus-visible { outline: 2px solid var(--battery); outline-offset: 1px; }
+  @media (hover: hover) { .area:hover { background: rgba(255,255,255,.035); } .back:hover { background: rgba(255,255,255,.1); } }
 
   /* Narrow: the picture without labels, the values as a list below */
   .narrow .label, .narrow .top, .narrow .consumers, .narrow .ink, .narrow .today { display: none; }
@@ -77,10 +100,13 @@ export const styles = css`
   .rows header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 6px; }
   .rows h2 { margin: 0; font-size: 18px; font-weight: 600; }
   .rows .state { font-size: 14px; }
+  .rows .back { width: 44px; min-height: 44px; border: 0; margin: -8px -4px -8px -12px; display: grid; }
+  .rows .back + h2 { margin-right: auto; }
+  .rows .from { font-size: 14px; color: var(--text-2); margin: 4px 0 12px; }
   .rows p { margin: 0 0 6px; color: var(--text-2); font-size: 14px; }
   .rows button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; border-top: 1px solid rgba(255,255,255,.09); text-align: left; }
   .rows small { display: block; color: var(--text-2); font-size: 12.5px; }
   .rows b { font-weight: 500; font-size: 17px; white-space: nowrap; }
 
-  @media (prefers-reduced-motion: reduce) { .charge { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .charge, .breathe, .stage { animation: none; } }
 `;

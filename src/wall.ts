@@ -25,6 +25,7 @@ export const LINES = {
   house: "M985 327V446",
   sockets: "M912 529H815",
   wallbox: "M984 611V650",
+  cable: "M983.4 748L983.3 764 982.5 776 981 789 979.3 801 977 810 974.8 817 972.8 826 971 838 970.6 852 971.9 869 975.3 888 980 906",
   heat_pump: "M1056 529Q1076 529 1076 509V408Q1076 388 1096 388H1404Q1424 388 1424 408V574",
   heat_flow: "M1311 676H1233",
   heat_return: "M1233 702H1310",
@@ -32,7 +33,8 @@ export const LINES = {
 export type LineName = keyof typeof LINES;
 
 /** Pipe clamps [x, y, vertical conduit]: the light runs behind them. */
-export const CLAMPS: Array<[number, number, boolean]> = [
+export type Clamp = [number, number, boolean];
+export const CLAMPS: Clamp[] = [
   [453, 247, false], [746, 247, false], [843, 247, false], [1125, 247, false], [1245, 247, false],
   [583, 425, true], [984, 388, true], [876, 529, false], [984, 631, true], [1076, 457, true],
   [1180, 388, false], [1310, 388, false], [1424, 490, true],

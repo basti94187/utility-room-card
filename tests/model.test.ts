@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { NO_SOURCES, parsePrefs } from "../src/energy";
-import { buildModel, fanSeconds, heatPumpMode, isFault, isGridDown, todayValues } from "../src/model";
+import { NO_SOURCES, fetchCharged, parsePrefs } from "../src/energy";
+import { buildModel, chargerMix, fanSeconds, heatPumpMode, isFault, isGridDown, isPlugged, todayValues } from "../src/model";
 import type { HomeAssistant } from "../src/types";
 
 const hass = (s: Record<string, string | number | [string | number, string]>): HomeAssistant => ({
@@ -132,4 +132,60 @@ test("a single leftover consumer keeps its name", () => {
   const five = buildModel(h, { type: "x", grid_power: "g" }, src);
   assert.equal(five.consumers.length, 3);
   assert.deepEqual(five.others, { count: 2, power: 3 });
+});
+
+test("charging: the rest of the house comes first", () => {
+  // 7.4 kW sun, 3.45 kW grid, 1.2 kW battery, car takes 11 kW
+  const m = buildModel(hass({ g: 3450, p: 7400, b: 1200, s: 80, wb: 11000 }), { ...base, wallbox_power: "wb" }, NO_SOURCES);
+  assert.equal(m.charger.state, "charging");
+  assert.equal(m.charger.car, true);
+  assert.deepEqual(m.charger.from.map((x) => [x.source, Math.round(x.share * 11000)]), [["pv", 6350], ["battery", 1200], ["grid", 3450]]);
+  assert.deepEqual(chargerMix(5000, [{ source: "pv", share: 1 }], 4200), [{ source: "pv", share: 1 }]);
+  assert.deepEqual(chargerMix(null, [], 4200), []);
+});
+
+test("wallbox states", () => {
+  const state = (s: Record<string, string | number>, extra = {}) =>
+    buildModel(hass({ wb: 0, plug: "on", err: "no_error", ...s }), { type: "x", wallbox_power: "wb", wallbox_plugged: "plug", wallbox_fault: "err", ...extra }, NO_SOURCES).charger;
+  assert.equal(state({ plug: "off" }).state, "free");
+  assert.equal(state({ plug: "off" }).car, false);
+  assert.equal(state({ plug: "off" }).plugKnown, true);
+  assert.equal(state({}, { wallbox_plugged: undefined }).plugKnown, false);
+  assert.equal(state({ wb: 4 }).state, "plugged");
+  assert.equal(state({ wb: 4200, plug: "unavailable" }).car, true);
+  assert.equal(state({ wb: "unavailable", plug: "unavailable" }).state, "lost");
+  assert.equal(state({ soc: 80 }, { car_soc: "soc", car_target: 80 }).state, "done");
+  assert.equal(state({ soc: 62 }, { car_soc: "soc", car_target: 80 }).state, "plugged");
+  assert.equal(state({ st: "Finished" }, { wallbox_status: "st" }).state, "done");
+  assert.equal(state({ err: "ground_failure" }).state, "fault");
+  assert.equal(state({ err: "ground_failure" }).faultText, "Ground failure");
+  assert.equal(state({ err: "on" }).faultText, "");
+  for (const no of ["off", "Not connected", "disconnected", "Kein Auto", "A"]) assert.equal(isPlugged(no), false, no);
+  for (const yes of ["on", "Connected", "plugged", "B"]) assert.equal(isPlugged(yes), true, yes);
+});
+
+test("a wallbox fault counts, no_error does not", () => {
+  const c = { type: "x", grid_power: "g", wallbox_power: "wb", wallbox_fault: "err" };
+  assert.equal(buildModel(hass({ g: 1, wb: 0, err: "no_error" }), c, NO_SOURCES).state, "ok");
+  assert.equal(buildModel(hass({ g: 1, wb: 0, err: "overcurrent" }), c, NO_SOURCES).faults, 1);
+});
+
+test("session: units, cost and finishing time", () => {
+  const now = Date.UTC(2026, 0, 1, 12);
+  const c = { type: "x", wallbox_power: "wb", wallbox_session_energy: "e", wallbox_session_duration: "d", car_soc: "soc", car_target: 80, car_capacity: 80 };
+  const m = buildModel(hass({ wb: 8000, e: [2500, "Wh"], d: [90, "s"], soc: 60, eur: 0.3 }), c, { ...NO_SOURCES, price: "eur" }, {}, {}, now).charger;
+  assert.equal(m.sessionEnergy, 2.5);
+  assert.equal(m.sessionTime, 1.5);
+  assert.equal(m.sessionCost, 0.75);
+  assert.equal(m.ready!.at.getTime() - now, 2 * 3600_000); // 16 kWh at 8 kW
+  assert.equal(m.ready!.estimated, true);
+  assert.equal(buildModel(hass({ d: ["1:44:00", ""] }), c, NO_SOURCES).charger.sessionTime, 104);
+});
+
+test("charged today and this month", async () => {
+  const now = new Date(2026, 0, 15, 12);
+  const day = (d: number) => new Date(2026, 0, d).getTime();
+  const h = { ...hass({}), callWS: async () => ({ k: [{ start: day(3), change: 10 }, { start: day(14), change: null }, { start: day(15), change: 4 }] }) as never };
+  assert.deepEqual(await fetchCharged(h, "k", now), { today: 4, month: 14 });
+  assert.deepEqual(await fetchCharged({ ...h, callWS: async () => ({}) as never }, "k", now), {});
 });

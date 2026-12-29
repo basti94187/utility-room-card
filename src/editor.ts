@@ -40,7 +40,7 @@ export const GROUPS: Group[] = [
     f("battery_capacity", "Capacity", "Kapazität", { entity: { filter: [{ domain: "sensor" }, { domain: "input_number" }] } }, { number: true, hintEn: "In kWh. A fixed number is possible in YAML.", hintDe: "In kWh. Eine feste Zahl geht im YAML." }),
     f("battery_min_soc", "Minimum state of charge", "Mindest-Ladestand", { entity: { filter: [{ domain: "number" }, { domain: "input_number" }, { domain: "sensor" }] } }, { number: true, hintEn: "In %. A fixed number is possible in YAML.", hintDe: "In %. Eine feste Zahl geht im YAML." }),
   ] },
-  { icon: "mdi:heat-pump-outline", en: "Heat pump and wallbox", de: "Wärmepumpe und Wallbox", fields: [
+  { icon: "mdi:heat-pump-outline", en: "Heat pump", de: "Wärmepumpe", fields: [
     f("heat_pump_power", "Heat pump: power", "Wärmepumpe: Leistung", POWER),
     f("heat_pump_heat", "Heat pump: heat output", "Wärmepumpe: Wärmeleistung", POWER),
     f("heat_pump_mode", "Heat pump: operating mode", "Wärmepumpe: Betriebsart", ANY, { hintEn: "Heating, hot water and standby are recognised from the text.", hintDe: "Heizung, Warmwasser und Bereitschaft erkennt die Karte am Text." }),
@@ -49,7 +49,26 @@ export const GROUPS: Group[] = [
     f("heating_temperature", "Heating circuit temperature", "Heizkreis: Temperatur", TEMP),
     f("hot_water_temperature", "Hot water temperature", "Warmwasser: Temperatur", TEMP),
     f("hot_water_target", "Hot water target", "Warmwasser: Soll", ANY),
-    f("wallbox_power", "Wallbox: power", "Wallbox: Leistung", POWER),
+  ] },
+  { icon: "mdi:ev-station", en: "Wallbox and car", de: "Wallbox und Auto", fields: [
+    f("wallbox_power", "Charging power", "Ladeleistung", POWER, { hintEn: "A tap on the wallbox opens its detail view.", hintDe: "Ein Tipp auf die Wallbox öffnet die Detailansicht." }),
+    f("wallbox_plugged", "Is a car plugged in?", "Ist ein Auto angesteckt?", ANY, { hintEn: "Empty = the car is only shown while it is charging.", hintDe: "Leer = das Auto ist nur beim Laden zu sehen." }),
+    f("wallbox_status", "Charging status (text)", "Ladezustand (Text)", ANY, { hintEn: "“Finished” is recognised from the text.", hintDe: "„Fertig“ erkennt die Karte am Text." }),
+    f("wallbox_fault", "Fault or error code", "Störung oder Fehlercode", ANY),
+    ...[1, 2, 3].flatMap((n) => [
+      f(`wallbox_current_${n}`, `Phase ${n}: current`, `Phase ${n}: Strom`, sensor("current")),
+      f(`wallbox_voltage_${n}`, `Phase ${n}: voltage`, `Phase ${n}: Spannung`, sensor("voltage")),
+    ]),
+    f("wallbox_max_current", "Highest current per phase", "Höchster Strom je Phase", { entity: { filter: [{ domain: "sensor", device_class: "current" }, { domain: "number" }, { domain: "input_number" }] } }, { hintEn: "Empty = 16 A. A fixed number is possible in YAML.", hintDe: "Leer = 16 A. Eine feste Zahl geht im YAML." }),
+    f("wallbox_session_energy", "Session: energy", "Ladung: Energie", sensor("energy")),
+    f("wallbox_session_duration", "Session: duration", "Ladung: Dauer", sensor()),
+    f("wallbox_energy", "Total meter", "Zählerstand", sensor("energy"), { hintEn: "Also gives today and this month.", hintDe: "Daraus kommen auch heute und dieser Monat." }),
+    f("wallbox_temperature", "Temperature", "Temperatur", TEMP),
+    f("car_soc", "Car: state of charge", "Auto: Ladestand", sensor()),
+    f("car_range", "Car: range", "Auto: Reichweite", sensor()),
+    f("car_target", "Car: charge limit", "Auto: Ladeziel", { entity: { filter: [{ domain: "sensor" }, { domain: "number" }, { domain: "input_number" }] } }, { hintEn: "In %. A fixed number is possible in YAML.", hintDe: "In %. Eine feste Zahl geht im YAML." }),
+    f("car_capacity", "Car: battery capacity", "Auto: Akkugröße", { entity: { filter: [{ domain: "sensor" }, { domain: "input_number" }] } }, { hintEn: "In kWh. A fixed number is possible in YAML.", hintDe: "In kWh. Eine feste Zahl geht im YAML." }),
+    f("car_ready", "Car: finished at", "Auto: fertig um", sensor("timestamp"), { hintEn: "Empty = estimated from state of charge and capacity.", hintDe: "Leer = aus Ladestand und Akkugröße geschätzt." }),
   ] },
   { icon: "mdi:power-plug-outline", en: "House and consumers", de: "Haus und Verbraucher", fields: [
     f("house_power", "House consumption", "Hausverbrauch", POWER, { hintEn: "Empty = calculated from grid, solar and battery.", hintDe: "Leer = aus Netz, PV und Speicher berechnet." }),
