@@ -40,7 +40,7 @@ final class Car{
  static Vol body(){Vol v=new Vol(-1.32,.13,0,3.88,1.60,1.0,.0052);v.mirror=true;double[][] pl=curve(PLAN,true),pt=curve(PLANT,true);float[] a=new float[v.nx*v.ny],b=new float[v.nx*v.ny],w=new float[v.nx*v.ny],wt=new float[v.nx*v.ny],p=new float[v.nx*v.nz],q=new float[v.nx*v.nz];
   java.util.stream.IntStream.range(0,v.nx).parallel().forEach(i->{double x=v.x0+i*v.c,bl=belt(x),mid=ss(.45,.62,x)*ss(.45,.62,WB-x);for(int j=0;j<v.ny;j++){double y=v.y0+j*v.c;int o=j*v.nx+i;a[o]=(float)poly(LOW,x,y);b[o]=(float)poly(TOP,x,y);
     double r=Math.min(Math.hypot(x,y-R),Math.hypot(x-WB,y-R));double z=flank(x,y);
-    z+=.011*ss(.60,.53,r)*ss(1.06,.90,y);                                   // flacher Kragen um die Radhäuser
+    z+=.0065*ss(.64,.50,r)*ss(1.06,.90,y);                                   // flacher Kragen um die Radhäuser
     z-=(1-mid)*Math.max(0,.055*(1-Math.abs(y-.235)/.075));                     // Schwelle nur zwischen den Rädern
     z+=.010*Math.exp(-sq((y-.60)/.16))*ss(-.62,-.80,x);                        // Stoßfänger hinten voller
     w[o]=(float)z;double u=Math.max(0,y-bl);wt[o]=(float)(.868-.34*u-.55*u*u);}
@@ -101,11 +101,13 @@ final class Car{
    double w=Math.min(Math.min(poly(W1,x,y),poly(W2,x,y)),Math.min(poly(W3,x,y),poly(W4,x,y)));if(w<.005){RT.set(m,.006,.006,.006,.55,.03,0);return;}
    if(y<b+.011){RT.set(m,.035,.035,.037,.20,.05,0);n[1]+=.35*((y-b)/.0055-1);norm(n);return;}
    double g=1e9;for(double[][] q:GAPS)g=Math.min(g,line(q,x,y));if(g<.003)RT.set(m,.002,.002,.002,.7,.02,0);return;}
-  if(x>2.9){double d=-poly(LAMP,x,y);if(d>0){double q=line(DRL,x,y);if(q<.013)RT.set(m,.93,.95,.98,.12,.06,0);else if(q<.017||d<.005)RT.set(m,.02,.02,.022,.08,.06,0);else{double[] o=m(3010,1050);double c=.035;for(int i=0;i<3;i++){double e=rbox(x-o[0]+(i-1)*.050,y-o[1]-(i-1)*.012,.018,.016,.005);if(e<0)c=.45-.3*Math.abs(e)/.016;else if(e<.004)c=.22;}RT.set(m,c,c*1.02,c*1.06,.05,.10,0);}return;}}
+  if(x>2.9){double d=-poly(LAMP,x,y);if(d>0){double q=line(DRL,x,y),L0=m(2868,1009)[0],L1=m(3046,1032)[0],u=Math.max(0,Math.min(1,(x-L0)/(L1-L0))),w=.0095-.0015*u;
+    if(q<w&&d>.0008)RT.set(m,.95,.97,1.0,.12,.06,0);else if(d<.0035)RT.set(m,.012,.012,.013,.3,.04,0);else if(q<w+.0035)RT.set(m,.10,.105,.11,.08,.08,0);
+    else{double[] o=m(3022,1058);double k=.055+.10*ss(.25,.9,u)+.03*Math.sin(y*1400);boolean hit=false;for(int i=0;i<2&&!hit;i++){double px=x-o[0]+i*.066,py=y-o[1]-i*.012,e=rbox(px+py*.25,py,.027,.019,.008);if(e<.005){hit=true;if(e>.0005)k=.62;else{double v=Math.hypot(px+.008,py-.006);k=.05+.55*Math.exp(-v*v/.00003)+.16*ss(-.004,-.016,py)+.10*Math.exp(-sq((py+.002)/.0016));}}}RT.set(m,k,k*1.02,k*1.07,.05,.10,0);}return;}}
   if(x<-.4){double d=-poly(TAIL,x,y);if(d>0){if(poly(RED,x,y)<0){double u=((x-.30*(y-1.0))*1/.0385)%1;if(u<0)u+=1;boolean rib=u<.13;double dot=.75+.25*Math.sin(x*900)*Math.sin(y*900);if(rib)RT.set(m,.62,.50,.50,.08,.08,0);else RT.set(m,.70*dot,.030,.055,.05,.07,0);}else if(poly(CLR,x,y)<0)RT.set(m,.30,.30,.32,.06,.09,0);else RT.set(m,.014,.014,.016,.05,.06,0);return;}}
   double st=sillTop(x);
   if((x>2.9&&poly(LIPF,x,y)<0)||(x<-.2&&poly(LIPR,x,y)<0)||y<st||y<.20){RT.set(m,.016,.016,.017,.16,.05,0);return;}
-  paint(m);if(!side)return;
+  paint(m);m[3]+=.27*ss(.34,.27,y);if(!side)return;
   double[] f=FLAPC[0];if(open&&rbox(x-f[0],y-f[1],.143,.080,.040)<0){RT.set(m,.02,.02,.021,.45,.04,0);return;}
   for(double[] c:SENS){double r=Math.hypot(x-c[0],y-c[1]);if(r<.0115){if(r>.0092)RT.set(m,.02,.02,.02,.5,.03,0);return;}}
   double e=.001,g=gd(x,y);
@@ -119,7 +121,7 @@ final class Car{
  static double gd(double x,double y){double[] f=FLAPC[0];double g=Math.abs(rbox(x-f[0],y-f[1],.143,.080,.040));for(double[][] q:GAPS)g=Math.min(g,line(q,x,y));for(double[] c:HAND)g=Math.min(g,Math.abs(grip(x-c[0],y-c[1]))+.0006);return g;}
  static void norm(double[] n){double l=Math.sqrt(n[0]*n[0]+n[1]*n[1]+n[2]*n[2]);for(int i=0;i<3;i++)n[i]/=l;}
  static void shadeWheel(double x,double y,double z,double[] m,double[] n){double r=Math.hypot(x,y),f=r/RIM,face=-.012-.030*(1-f)*(1-f)-.010*(1-f);
-  if(r>.2955){RT.set(m,.026,.026,.027,.55,.04,0);if(r<.345){double k=0;for(double q:new double[]{.303,.309,.334,.340})k+=.45*Math.exp(-sq((r-q)/.0011))*Math.signum(r-q);double a=Math.atan2(y,x);if(r>.314&&r<.327){double c=Math.sin(a*62)*Math.sin(a*23+1);if(Math.abs(a-1.9)<.36||Math.abs(a+1.25)<.36)k+=c>.25?.10:0;if((Math.abs(a-1.9)<.36||Math.abs(a+1.25)<.36)&&c>.25)RT.set(m,.040,.040,.041,.42,.045,0);}n[0]+=x/r*k;n[1]+=y/r*k;norm(n);}return;}
+  if(r>.2955){{double t=r>.340?.058:.070;RT.set(m,t,t,t*1.03,.55,.04,0);}if(r<.345){double k=0;for(double q:new double[]{.303,.309,.334,.340})k+=.45*Math.exp(-sq((r-q)/.0011))*Math.signum(r-q);double a=Math.atan2(y,x);if(r>.314&&r<.327){double c=Math.sin(a*62)*Math.sin(a*23+1);if(Math.abs(a-1.9)<.36||Math.abs(a+1.25)<.36)k+=c>.25?.10:0;if((Math.abs(a-1.9)<.36||Math.abs(a+1.25)<.36)&&c>.25)RT.set(m,.105,.105,.107,.52,.045,0);}n[0]+=x/r*k;n[1]+=y/r*k;norm(n);}return;}
   if(r>.2865&&z>-.034){RT.set(m,.62,.625,.635,.22,.10,0);return;}
   if(r<.0305&&z>face-.006){RT.set(m,.02,.02,.021,.08,.05,0);if(r>.0255)RT.set(m,.55,.555,.565,.2,.1,0);return;}
   if(z<-.115&&r<.180){if(z>-.139&&r>.075&&r<.179){double c=.40+.05*Math.sin(r*2600);RT.set(m,c,c,c*1.01,.30,0,1);return;}RT.set(m,.10,.10,.105,.45,.04,0);return;}

@@ -216,7 +216,8 @@ public class RT{
     if(w==0){out[0]+=tr*f[0];out[1]+=tg*f[1];out[2]+=tb*f[2];if(first){aux[0]+=sh.nx;aux[1]+=sh.ny;aux[2]+=sh.nz;aux[3]+=m[0];aux[4]+=m[1];aux[5]+=m[2];aux[6]+=dep+ex[3];}return;}
     tr*=w;tg*=w;tb*=w;ox=ex[0]+dx*.006;oy=ex[1]+dy*.006;oz=ex[2]+dz*.006;pdf=-1;continue;}
    if(EV&&d==0&&m[3]<.17&&m[5]==0&&(h.mat==CAR||h.mat==GLOSS||h.mat==WHEEL||h.mat==CARLACK||h.mat==CARMIR)){double c=-(dx*nx+dy*ny+dz*nz),q=-2*c,rx=dx-q*nx,ry=dy-q*ny,rz=dz-q*nz,F=m[4]+(1-m[4])*Math.pow(1-Math.max(0,c),5);
-    double k=isect(h.x+nx*3e-3,h.y+ny*3e-3,h.z+nz*3e-3,rx,ry,rz,1e9,sh,false)?.0:studio(rx,ry,rz);F=Math.min(F,.35);if(h.mat==CAR)k*=(1-Car.ss(.50,.75,ny))*(.3+.7*Car.ss(.27,.36,h.y));out[0]+=F*k;out[1]+=F*k*1.02;out[2]+=F*k*1.06;}
+    double k=isect(h.x+nx*3e-3,h.y+ny*3e-3,h.z+nz*3e-3,rx,ry,rz,1e9,sh,false)?.0:studio(rx,ry,rz);F=Math.min(F,.35);if(h.mat==CAR)k*=(1-Car.ss(.50,.75,ny))*(.08+.92*Car.ss(.27,.36,h.y))*(.30+.70*Car.ss(.56,.74,Math.min(Math.hypot(h.x-EX,h.y-Car.R),Math.hypot(h.x-EX-Car.WB,h.y-Car.R))));out[0]+=F*k;out[1]+=F*k*1.02;out[2]+=F*k*1.06;}
+   if(EV&&d==0&&h.mat==WHEEL&&m[3]>.5){double k=.34*(.25+.75*Math.max(0,.62*nz+.62*ny+.25*nx));for(int i=0;i<3;i++)out[i]+=m[i]*k;} // weiches Fülllicht auf dem Reifen
    if(first){first=false;aux[0]+=nx;aux[1]+=ny;aux[2]+=nz;aux[3]+=m[0];aux[4]+=m[1];aux[5]+=m[2];aux[6]+=h.t;}
    double px=h.x+nx*2e-4,py=h.y+ny*2e-4,pz=h.z+nz*2e-4;
    {int i=R.nextInt(LT.length);double[] l=LT[i],n=LN[i];double u=R.nextDouble()*2-1,v=R.nextDouble()*2-1;double x=l[0]+u*l[3]+v*l[6]-px,y=l[1]+u*l[4]+v*l[7]-py,z=l[2]+u*l[5]+v*l[8]-pz,t=Math.sqrt(x*x+y*y+z*z);x/=t;y/=t;z/=t;double cl=-(x*n[0]+y*n[1]+z*n[2]),nl=x*nx+y*ny+z*nz;if(cl>0&&nl>0){brdf(m,nx,ny,nz,-dx,-dy,-dz,x,y,z,f);if(f[0]+f[1]+f[2]>0&&!isect(px,py,pz,x,y,z,t-1e-3,sh,true)){double q=lpdf(i,t,cl),w=q*q/(q*q+f[3]*f[3])*nl/q;out[0]+=Math.min(12,tr*f[0]*l[9]*w);out[1]+=Math.min(12,tg*f[1]*l[10]*w);out[2]+=Math.min(12,tb*f[2]*l[11]*w);}}}
