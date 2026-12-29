@@ -109,9 +109,12 @@ export const styles = css`
   .ink b { display: block; font-size: 20px; font-weight: 500; letter-spacing: -.02em; color: #0e1013; white-space: nowrap; }
   .ink i { display: block; font-style: normal; font-size: 11.5px; color: #8a3206; white-space: nowrap; }
 
-  .today { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 26px 14px; display: flex; justify-content: space-between; background: linear-gradient(transparent, rgba(8,9,11,.72) 55%); pointer-events: none; }
-  .today div { font-size: 14px; color: var(--text-2); }
-  .today b { display: block; color: var(--text); font-size: 20px; font-weight: 450; }
+  /* Values of today next to their device */
+  .day { display: flex; justify-content: space-between; width: 346px; font-size: 15.5px; color: var(--text-2); }
+  .day b, .meter b { color: var(--text); font-weight: 500; }
+  .meter { left: 1118px; top: 262px; width: 186px; }
+  .meter div + div { display: flex; justify-content: space-between; padding: 3px 0; font-size: 15.5px; line-height: 1.3; color: var(--text-2); }
+  .meter div + div + div { border-top: 1px solid rgba(255,255,255,.12); }
 
   button { font: inherit; color: inherit; background: none; border: none; padding: 0; margin: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .area { position: absolute; border-radius: 14px; }
@@ -119,7 +122,7 @@ export const styles = css`
   @media (hover: hover) { .area:hover { background: rgba(255,255,255,.035); } .back:hover { background: rgba(255,255,255,.1); } }
 
   /* Narrow: the picture without labels, the values as a list below */
-  .narrow .label, .narrow .top, .narrow .consumers, .narrow .ink, .narrow .today { display: none; }
+  .narrow .label, .narrow .top, .narrow .consumers, .narrow .ink { display: none; }
   .rows { padding: 12px 16px 14px; font-size: 15px; }
   .rows header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 6px; }
   .rows h2 { margin: 0; font-size: 18px; font-weight: 600; }

@@ -374,18 +374,13 @@ export class UtilityRoomCard extends LitElement {
     const deg = (v: Value, d = 1) => `${f.n(v, d)} °C`;
     const source = active(m.pv) ? "solar" : "battery";
     const inverterState = m.inverterFault ? html`<b class="bad">${m.pv === null ? t("no_values") : t("fault")}</b>` : m.gridDown ? t("island") : active(m.inverter) ? t("on_grid") : t("ready");
-    const td = m.today;
+    // Today's values stand next to the device they belong to.
+    const td = this.config!.show_today === false ? {} : m.today;
     const kwh = (v: number) => `${f.n(v, 1)} kWh`;
-    const stats: Array<[string, string]> = [];
-    if (m.outdoor !== undefined) stats.push([t("outdoor"), deg(m.outdoor)]);
-    if (this.config!.show_today !== false) {
-      if (td.solar !== undefined) stats.push([t("today_solar"), kwh(td.solar)]);
-      if (td.selfUse !== undefined) stats.push([t("self_use"), f.pct(td.selfUse)]);
-      if (td.autarky !== undefined) stats.push([t("autarky"), f.pct(td.autarky)]);
-      if (td.imported !== undefined) stats.push([t("import"), kwh(td.imported)]);
-      if (td.exported !== undefined) stats.push([t("export"), kwh(td.exported)]);
-      if (td.cost !== undefined) stats.push([t("cost"), `${f.n(td.cost, 2)} ${this.config!.currency ?? "€"}`]);
-    }
+    const meter: Array<[string, string]> = [];
+    if (td.imported !== undefined) meter.push([t("import"), kwh(td.imported)]);
+    if (td.cost !== undefined) meter.push([t("cost"), `${f.n(td.cost, 2)} ${this.config!.currency ?? "€"}`]);
+    if (td.exported !== undefined) meter.push([t("export"), kwh(td.exported)]);
     const rows: Array<{ name: string; power: Value; entity?: string }> = [...m.consumers];
     if (m.others) rows.push({ name: t("others", String(m.others.count)), power: m.others.power });
     if (m.unmeasured !== undefined && (m.consumers.length || m.heatPump.power !== undefined)) rows.push({ name: t("unmeasured"), power: m.unmeasured });
@@ -398,6 +393,7 @@ export class UtilityRoomCard extends LitElement {
       ${m.pv === undefined ? nothing : html`<div class="label" style="left:24px;bottom:${900 - 150}px">
         <div class="name">${t("solar")}</div>${big(m.pv, "solar")}
         ${m.strings.length ? html`<div class="sub">${m.strings.map((s, i) => html`${i ? ", " : ""}${t("string")} ${i + 1} <b>${f.p(s)}</b>`)}</div>` : nothing}</div>`}
+      ${td.solar === undefined ? nothing : html`<div class="label day" style="left:24px;top:368px"><span>${t("today")} <b>${kwh(td.solar)}</b></span>${td.selfUse === undefined ? nothing : html`<span>${t("self_use")} <b>${f.pct(td.selfUse)}</b></span>`}</div>`}
       ${m.inverter === undefined ? nothing : html`<div class="label" style="left:508px;bottom:${900 - 179}px">
         <div class="name">${t("inverter")}</div>${big(m.inverter, source)}
         <div class="sub">${inverterState}${m.inverterTemp === undefined ? "" : `, ${deg(m.inverterTemp, 0)}`}</div></div>`}
@@ -409,6 +405,8 @@ export class UtilityRoomCard extends LitElement {
         <div class="name">${t("grid")}${x.grid ? `, ${x.grid}` : ""}</div>
         ${m.gridDown ? html`<div class="value bad">${t("no_grid")}</div>` : big(m.grid, (m.grid ?? 0) < 0 ? "export" : "import")}
         <div class="sub">${(m.grid ?? 0) < 0 && typeof m.gridLimit === "number" ? `${t("limit")} ${f.p(m.gridLimit)}` : html`&nbsp;`}</div></div>`}
+      ${meter.length ? html`<div class="label meter"><div class="name">${t("today")}</div>${meter.map(([k, v]) => html`<div>${k}<b>${v}</b></div>`)}</div>` : nothing}
+      ${m.outdoor === undefined ? nothing : html`<div class="label" style="left:1448px;top:530px"><div class="name">${t("outdoor")}</div><div class="mid">${deg(m.outdoor)}</div></div>`}
       ${m.soc === undefined && m.battery === undefined ? nothing : html`<div class="label right" style="right:1112px;top:566px">
         <div class="name">${t("battery")}</div>
         <div class="value" style="font-size:56px;${active(m.battery) ? "color:var(--battery)" : ""}">${f.n(m.soc)}<small> %</small></div>
@@ -417,8 +415,8 @@ export class UtilityRoomCard extends LitElement {
         <div class="name">${t("water_today")}</div>
         <div class="value" style=${m.water.today ? "color:var(--water)" : ""}>${f.n(m.water.today)}<small> ${t("litres")}</small></div>
         <div class="sub">${m.water.meter === null ? html`<b class="bad">${t("meter_lost")}</b>` : typeof m.water.cost === "number" ? `${f.n(m.water.cost, 2)} ${this.config!.currency ?? "€"}` : nothing}</div></div>` : nothing}
-      ${m.house === undefined ? nothing : html`<div class="label right" style="right:694px;top:402px">
-        <div class="name">${t("house")}</div>${big(m.house, "load", 46)}<div class="sub">${x.house}</div></div>`}
+      ${m.house === undefined ? nothing : html`<div class="label right" style="right:694px;bottom:${900 - 500}px">
+        <div class="name">${t("house")}</div>${big(m.house, "load", 46)}<div class="sub">${x.house}${td.autarky === undefined ? nothing : html`<br />${t("autarky_today")} <b>${f.pct(td.autarky)}</b>`}</div></div>`}
       ${rows.length ? html`<div class="consumers">${rows.map((r) => html`<button class=${active(r.power) ? "" : "idle"} ?disabled=${!r.entity} @click=${() => this.more(r.entity)}><span>${r.name}</span><b>${f.p(r.power)}</b></button>`)}</div>` : nothing}
       ${m.wallbox === undefined ? nothing : html`<div class="label" style="left:1018px;top:672px"><div class="name">${t("wallbox")}</div><div class="sub"><b class=${m.charger.state === "fault" ? "bad" : ""}>${this.chargerText(m, t, f)}</b>${m.charger.car && typeof m.charger.soc === "number" ? html`<br />${t("car")} <b>${f.pct(m.charger.soc / 100)}</b>` : nothing}</div></div>`}
       ${hp.power === undefined && hp.mode === undefined ? nothing : html`<div class="label right" style="right:192px;top:414px">
@@ -428,8 +426,7 @@ export class UtilityRoomCard extends LitElement {
       <div class="ink">
         ${hp.heating === undefined ? html`<div></div>` : html`<div class=${hp.mode === "heating" ? "on" : ""}>${t("circuit")}<b>${deg(hp.heating)}</b>${hp.mode === "heating" ? html`<i>${t("being_heated")}</i>` : nothing}</div>`}
         ${hp.water === undefined ? nothing : html`<div class=${hp.mode === "hot_water" ? "on" : ""}>${t("water")}<b>${deg(hp.water)}</b>${hp.mode === "hot_water" && typeof hp.target === "number" ? html`<i>${t("up_to", deg(hp.target, 0))}</i>` : nothing}</div>`}
-      </div>
-      ${stats.length ? html`<div class="today">${stats.map(([k, v]) => html`<div>${k}<b>${v}</b></div>`)}</div>` : nothing}`;
+      </div>`;
   }
 
   private chargerText(m: Model, t: T, f: Format): string {
