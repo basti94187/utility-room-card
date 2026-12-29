@@ -1,0 +1,11 @@
+{
+  "name": "utility-room-card",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Your energy system as a live, rendered utility room for Home Assistant",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "prototypes": "node prototypes/build.mjs"
+  }
+}

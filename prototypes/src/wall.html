@@ -1,0 +1,71 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Technikwand – Prototyp</title>
+<style>/*CSS*/
+#stage{overflow:hidden;border-radius:0}
+#img{position:absolute;inset:0;width:1600px;height:900px;transition:filter 1s}
+svg.fx{position:absolute;inset:0;width:1600px;height:900px}
+.l{position:absolute;white-space:nowrap;text-shadow:0 1px 10px rgba(0,0,0,.55)}
+.l.r{text-align:right}
+.nm{font-size:15.5px;color:#c3c7cf}
+.v{font-size:38px;font-weight:350;letter-spacing:-.02em;line-height:1.08}.v small{font-size:.48em;color:#c3c7cf;letter-spacing:0}
+.s{font-size:14.5px;color:#b4b9c2;line-height:1.4}.s b{color:var(--text);font-weight:500}
+.top{position:absolute;left:26px;right:26px;top:20px;display:flex;align-items:baseline;gap:16px;text-shadow:0 1px 10px rgba(0,0,0,.6)}.top h1{margin:0;font-size:23px;font-weight:600}.top p{margin:0;color:#c3c7cf;font-size:17px}.stt{margin-left:auto;font-size:16px;display:flex;align-items:center;gap:9px}.stt i{width:9px;height:9px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c)}
+.list{position:absolute;left:692px;top:566px;width:214px;text-shadow:0 1px 8px rgba(0,0,0,.6)}.list div{display:flex;justify-content:space-between;font-size:15.5px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.12);color:#c3c7cf}.list b{font-weight:500;color:var(--text)}.list .z b{color:#8b909a}
+.day{position:absolute;left:0;right:0;bottom:0;padding:26px 26px 14px;display:flex;justify-content:space-between;background:linear-gradient(transparent,rgba(8,9,11,.72) 55%)}.day div{font-size:14px;color:#c3c7cf}.day b{display:block;color:var(--text);font-size:20px;font-weight:450}
+.ink{position:absolute;left:1131px;top:596px;width:84px;color:#1a1c20;font-size:13px;font-weight:500;line-height:1.25}.ink b{display:block;font-size:20px;font-weight:500;letter-spacing:-.02em;}.ink i{display:block;font-style:normal;font-size:11.5px;color:#8a3206;min-height:15px;white-space:nowrap}.ink div+div{margin-top:8px}.ink div{border-left:3px solid transparent;padding-left:7px;margin-left:-10px}.ink .a{border-color:#e8651a}.ink b{color:#0e1013}
+.pw{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.halo{stroke:var(--c);stroke-width:15;filter:blur(9px)}.end{fill:var(--c);filter:blur(6px)}.tube{stroke:color-mix(in srgb,var(--c) 78%,#15171b);stroke-width:5.8;stroke-linecap:butt}.hot{stroke:color-mix(in srgb,var(--c) 55%,#fff);stroke-width:2;stroke-linecap:butt}
+.pu{stroke:color-mix(in srgb,var(--c) 22%,#fff);stroke-linecap:butt;animation:pu var(--t) linear infinite}@keyframes pu{from{stroke-dashoffset:var(--l)}to{stroke-dashoffset:calc(var(--l) - var(--P))}}
+.wwg{animation:wg 3s ease-in-out infinite}@keyframes wg{50%{opacity:.55}}
+/* Lüfter: leeres Gitter als Grund, davor die drehenden Flügel, ausgespart hinter den Lamellen */
+.fan{position:absolute;left:1366.67px;top:628.33px;width:156.67px;height:156.67px;background:url(/*BASE*/) 0 0/100% 100%;clip-path:circle(72px);transition:filter 1s}
+.fan div{position:absolute;inset:0;-webkit-mask:linear-gradient(transparent 1.5px,#000 2.4px calc(100% - 2.4px),transparent calc(100% - 1.5px)) 0 -18.19px/100% 10.895px;mask:linear-gradient(transparent 1.5px,#000 2.4px calc(100% - 2.4px),transparent calc(100% - 1.5px)) 0 -18.19px/100% 10.895px}
+.fan i{position:absolute;left:-0.06px;top:0.61px;width:156px;height:156px;background:url(/*BLADE*/) 0 0/100% 100%;opacity:.6;animation:turn var(--t,5s) linear infinite paused}.fan.on i{animation-play-state:running}@keyframes turn{to{transform:rotate(360deg)}}
+.chg{animation:chg 2.4s ease-in-out infinite}@keyframes chg{0%,55%,100%{opacity:1}22%{opacity:.45}}
+@media(prefers-reduced-motion:reduce){.pu,.fan i,.chg,.wwg{animation:none}}
+</style></head><body><div class="proto" role="toolbar" aria-label="Prototyp-Steuerung"></div><div id="wrap"><div id="stage"><img id="img" alt="Technikwand mit PV-Modulen, Wechselrichter, Speicher, Notstromgerät, Zählerschrank, Verteiler, Wallbox und Wärmepumpe" src="/*IMG*/"><div class="fan" id="fan" aria-hidden="true"><div><i></i></div></div><svg class="fx" viewBox="0 0 1600 900" id="fx" aria-hidden="true"></svg><div id="ui"></div></div></div>
+<script>const VAR=3;/*JS*/
+const CLAMP=[[453,247],[746,247],[843,247],[1125,247],[1245,247],[583,425,1],[984,388,1],[876,529],[984,631,1],[1076,457,1],[1180,388],[1310,388],[1424,490,1]];
+function round(q,R=20){let d="M"+q[0];for(let i=1;i<q.length;i++){if(i===q.length-1){d+="L"+q[i];continue}const n=(a,b)=>{const l=Math.hypot(b[0]-a[0],b[1]-a[1]),k=Math.min(R,l);return[b[0]-(b[0]-a[0])/l*k,b[1]-(b[1]-a[1])/l*k]};d+=`L${n(q[i-1],q[i])}Q${q[i]} ${n(q[i+1],q[i])}`}return d}
+function render(){const c=withWP(CASES[cur]),r=calc(c),imp=c.grid>0,exp=c.grid<0,night=!(r.pv>5);
+ $("fan").className="fan"+(c.wp>20?" on":"");$("fan").style.setProperty("--t",Math.max(1.9,4-c.wp/790).toFixed(1)+"s");
+ $("fan").style.filter=$("img").style.filter=c.off?"brightness(.74) saturate(.9)":night?"brightness(.78) saturate(.92)":"none";
+ // Licht im Leitungsrohr: Körper, heller Kern, Impulse mit Schweif. Die Maske spart die Rohrschellen aus.
+ const line=(q,w,col,rev,dim=1)=>{if(w==null||Math.abs(w)<=5)return"";const a=Math.abs(w),P=Math.round(132-Math.min(62,a/75)),v=62+Math.sqrt(a)*1.5,on=Math.min(1,.55+a/5000)*dim;
+  const pts=q.map(x=>[...x]);if(rev)pts.reverse();const d=round(pts),e=[pts[0],pts[pts.length-1]];
+  return`<g class="fl" style="--c:var(--${col});--P:${P}px;--t:${(P/v).toFixed(2)}s"><path class="pw halo" d="${d}" style="opacity:${(.34*on).toFixed(2)}"/>${e.map(p=>`<circle class="end" cx="${p[0]}" cy="${p[1]}" r="9" style="opacity:${(.5*on).toFixed(2)}"/>`).join("")}<g mask="url(#cl)"><path class="pw tube" d="${d}" style="opacity:${(.62+.38*on).toFixed(2)}"/><path class="pw hot" d="${d}" style="opacity:${(.5*on).toFixed(2)}"/>${[[58,5.4,.09],[51,5.3,.1],[44,5.2,.11],[37,5,.12],[31,4.8,.14],[25,4.5,.16],[19,4.2,.19],[14,3.8,.23],[9,3.4,.3],[5,2.8,.45]].map(([l,b,o])=>`<path class="pw pu" d="${d}" style="--l:${l}px;stroke-width:${b};stroke-dasharray:${l} ${P-l};opacity:${(o*Math.min(1,dim+.15)).toFixed(2)}"/>`).join("")}</g></g>`};
+ const src=r.pv>5?"pv":"batt";let s=`<defs><mask id="cl" maskUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900"><rect width="1600" height="900" fill="#fff"/>${CLAMP.map(k=>k[2]?`<rect x="${k[0]-9}" y="${k[1]-3}" width="18" height="6"/>`:`<rect x="${k[0]-3}" y="${k[1]-9}" width="6" height="18"/>`).join("")}</mask></defs>`;
+ s+=line([[411,247],[499,247]],r.pv,"pv");s+=line([[583,331],[583,516]],c.batt,"batt",c.batt<0);s+=line([[666,247],[919,247]],r.ac,src);s+=line([[1051,247],[1319,247]],c.grid,exp?"export":"grid",imp);
+ s+=line([[985,327],[984,446]],r.house,"load");s+=line([[912,529],[815,529]],r.house==null?null:r.house-c.wp-c.wall,"load");s+=line([[984,611],[984,650]],c.wall,"load");
+ s+=line([[1056,529],[1076,529],[1076,388],[1424,388],[1424,574]],c.wp,"load");
+ s+=line([[1311,676],[1233,676]],c.heat,"heat");s+=line([[1233,702],[1310,702]],c.heat*.6,"cool",false,.6);
+ if(r.pv>5)s+=`<path d="M22 161H372V361H25Z" fill="#ffd54f" opacity="${Math.min(.045,r.pv/140000+.004)}" style="mix-blend-mode:screen"/>`;
+ const led=(x,y,w,h,col,on=1)=>on?`<rect x="${x-3}" y="${y-3}" width="${w+6}" height="${h+6}" rx="4" fill="var(--${col})" opacity=".5" style="filter:blur(5px)"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5" fill="var(--${col})"/>`:"";
+ s+=led(564,208,32,3,c.bad?"bad":"export");s+=led(978,196,18,3,c.off?"bad":"export",!c.bad);
+ // Ladestand: 3 Fenster mit je 4 Balken, von unten nach oben gefüllt (12 Balken = 100 %)
+ {const top=[586,659,732],low=c.soc!=null&&c.soc<=15,col=low?"bad":"batt",n=c.soc==null?0:c.soc*.12;let q="";
+ for(let k=0;k<12;k++){const y=top[2-Math.floor(k/4)]+44.5-(k%4)*13.2,a=Math.max(0,Math.min(1,n-k)),x=533,w=95;
+  q+=`<rect x="${x}" y="${y.toFixed(1)}" width="${w}" height="9.5" rx="2" fill="#fff" opacity=".09"/>`;
+  if(a>.02)q+=`<rect ${c.batt>5?`class="chg" style="animation-delay:${(k*.11).toFixed(2)}s"`:c.batt<-5?`class="chg" style="animation-delay:${((11-k)*.11).toFixed(2)}s"`:""} x="${x}" y="${y.toFixed(1)}" width="${(w*Math.max(a,.12)).toFixed(1)}" height="9.5" rx="2" fill="var(--${col})"/>`}
+  s+=`<g style="filter:drop-shadow(0 0 5px var(--${col}))">${q}</g>`}
+ if(c.wp>20)s+=`<circle cx="1447" cy="708" r="76" fill="none" stroke="var(--heat)" stroke-width="9" opacity=".35" style="filter:blur(6px)"/><circle cx="1447" cy="708" r="76" fill="none" stroke="var(--heat)" stroke-width="2.5" opacity=".9"/>`;
+ if(r.ww)s+=`<defs><linearGradient id="wg" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff7a2e" stop-opacity=".62"/><stop offset="1" stop-color="#ff7a2e" stop-opacity="0"/></linearGradient></defs><path class="wwg" d="M1118 726H1214V798Q1214 801 1211 801H1121Q1118 801 1118 798Z" fill="url(#wg)" style="mix-blend-mode:multiply"/>`;
+ if(c.off)s+=`<g stroke="#ff6b5e" stroke-width="4" stroke-linecap="round" style="filter:drop-shadow(0 0 7px #ff6b5e)"><path d="M1174 236l22 22M1196 236l-22 22"/></g>`;
+ if(c.bad)s+=["M411 247H499","M583 331V516","M666 247H919","M985 327V446"].map(d=>`<path class="pw" d="${d}" stroke="#ff6b5e" stroke-width="3.5" stroke-dasharray=".1 13"/>`).join("");
+ $("fx").innerHTML=s;
+ const B=(st,h,cl="")=>`<div class="l ${cl}" style="${st}">${h}</div>`;let o=`<div class="top"><h1>Energie</h1><p>${r.txt}</p><div class="stt" style="--c:var(--${r.ok?"export":"bad"})"><i></i>${r.state}</div></div>`;
+ const V=(v,col,on)=>`<div class="v" ${on?`style="color:var(--${col})"`:""}>${v}</div>`;
+ o+=B("left:24px;top:62px",`<div class="nm">PV</div>${V(p(r.pv),"pv",r.pv>5)}<div class="s">String 1 <b>${t(c.pv&&c.pv[0])}</b>, String 2 <b>${t(c.pv&&c.pv[1])}</b></div>`);
+ o+=B("left:508px;top:92px",`<div class="nm">Wechselrichter</div>${V(p(r.ac),src,r.ac>5)}<div class="s">${c.bad?'<b class="warn">Nicht erreichbar</b>':(c.off?"Inselbetrieb":r.ac>5?"am Netz":"bereit")+", 37 °C"}</div>`);
+ o+=B("left:932px;top:92px",`<div class="nm">Notstrom</div><div class="v" style="font-size:25px;line-height:1.62;letter-spacing:-.01em;${c.off?"color:var(--bad)":""}">${c.off?"Netz getrennt":c.bad?"Status unbekannt":"Netz verbunden"}</div><div class="s ${r.run!=null&&r.run<.1?"warn":""}">${r.reserve}</div>`);
+ o+=B("left:1337px;top:68px",`<div class="nm">Netz${exp?", Einspeisung":imp?", Bezug":""}</div>${c.off?`<div class="v" style="color:var(--bad)">Kein Netz</div>`:V(p(c.grid),exp?"export":"grid",exp||imp)}<div class="s">${c.off?"seit 12 Min.":exp?"Grenze 5,5 kW":"230 V auf allen Phasen"}</div>`);
+ o+=B("right:1112px;top:566px",`<div class="nm">Speicher</div><div class="v" style="font-size:56px;${Math.abs(c.batt)>5?"color:var(--batt)":""}">${f(c.soc)}<small> %</small></div><div class="s">${c.batt==null?"Keine Werte":c.batt>5?`lädt mit <b>${t(c.batt)}</b>`:c.batt<-5?`entlädt mit <b>${t(c.batt)}</b>`:"Ruhe"}<br>${c.soc==null?"":c.soc<=MIN?'<b class="warn">am Minimum</b>':`${f(r.use,1)} von 15 kWh nutzbar`}</div>`,"r");
+ const h=r.house,ss=r.src.filter(x=>h&&x[1]/h>.005),N={pv:"PV",batt:"Speicher",grid:"Netz"};
+ o+=B("right:694px;top:402px",`<div class="nm">Haus</div><div class="v" style="font-size:46px;${h?"color:var(--load)":""}">${p(h)}</div><div class="s">${h==null?"Summe unvollständig":"aus "+ss.map(x=>N[x[0]]+(ss.length>1?` ${f(x[1]/h*100)} %`:"")).join(", ")}</div>`,"r");
+ o+=B("right:192px;top:414px",`<div class="nm">Wärmepumpe</div>${r.aus?`<div class="v">Aus</div>`:V(p(c.wp),"heat",c.wp>5)}<div class="s">${c.bad?'<b class="warn">Störung</b>':r.aus?"in Bereitschaft":`<b>${t(c.heat)}</b> Wärme<br>COP ${f(r.cop,1)}, ${c.mode}`}</div>`,"r");
+ o+=B("left:1018px;top:672px",`<div class="nm">Wallbox</div><div class="s"><b>${c.wall>5?t(c.wall):"frei"}</b></div>`);
+ o+=`<div class="ink"><div class="${r.hz?"a":""}">Heizkreis<b>${r.hz?"37,5":"28,1"} °C</b><i>${r.hz?"wird beheizt":""}</i></div><div class="${r.ww?"a":""}">Wasser<b>${r.ww?"49,2":"53,5"} °C</b><i>${r.ww?"lädt bis 54":""}</i></div></div>`;
+ o+=`<div class="list">${r.cons.slice(1).map(x=>`<div class="${x[1]>5?"":"z"}"><span>${x[0]}</span><b>${t(x[1])}</b></div>`).join("")}</div>`;
+ o+=`<div class="day">${[["Außen",f(c.out,1)+" °C"],...TODAY(c)].map((x,i)=>`<div>${x[0]}${i===1?" heute":""}<b>${x[1]}</b></div>`).join("")}</div>`;
+ $("ui").innerHTML=o}
+fit();pick(cur);
+</script></body></html>

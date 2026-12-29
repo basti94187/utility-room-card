@@ -1,0 +1,84 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Wärmepumpe im Detail – Prototyp</title>
+<style>/*CSS*/
+:root{--hot:#ff8f4a;--ret:#7fb4e6;--gas:#ff6f52;--liq:#ffb45c;--cold:#62c4ff}
+#stage{overflow:hidden}#img{position:absolute;inset:0;width:1600px;height:900px;transition:filter 1s}
+svg.fx{position:absolute;inset:0;width:1600px;height:900px}
+.l{position:absolute;white-space:nowrap;text-shadow:0 1px 10px rgba(0,0,0,.6)}.l.r{text-align:right}.l.c{text-align:center;transform:translateX(-50%)}
+.nm{font-size:15px;color:#c3c7cf}.v{font-size:34px;font-weight:350;letter-spacing:-.02em;line-height:1.1}.v small{font-size:.5em;color:#c3c7cf;letter-spacing:0}
+.m{font-size:20px;font-weight:450;letter-spacing:-.01em;line-height:1.25}.s{font-size:14px;color:#b4b9c2;line-height:1.4}.s b{color:var(--text);font-weight:500}
+.top{position:absolute;left:26px;right:26px;top:20px;display:flex;align-items:baseline;gap:16px;text-shadow:0 1px 10px rgba(0,0,0,.6)}.top h1{margin:0;font-size:23px;font-weight:600}.top p{margin:0;color:#c3c7cf;font-size:17px}.stt{margin-left:auto;font-size:16px;display:flex;align-items:center;gap:9px}.stt i{width:9px;height:9px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c)}
+.day{position:absolute;left:0;right:0;bottom:0;padding:26px 26px 14px;display:flex;justify-content:space-between;background:linear-gradient(transparent,rgba(8,9,11,.72) 55%)}.day div{font-size:14px;color:#c3c7cf}.day b{display:block;color:var(--text);font-size:20px;font-weight:450}
+.pw{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.halo{stroke:var(--c);stroke-width:14;filter:blur(8px)}.tube{stroke:color-mix(in srgb,var(--c) 80%,#15171b);stroke-width:var(--w,6);stroke-linecap:butt}.hot{stroke:color-mix(in srgb,var(--c) 55%,#fff);stroke-width:2;stroke-linecap:butt}
+.pu{stroke:color-mix(in srgb,var(--c) 22%,#fff);stroke-linecap:butt;animation:pu var(--t) linear infinite}@keyframes pu{from{stroke-dashoffset:var(--l)}to{stroke-dashoffset:calc(var(--l) - var(--P))}}
+/* Lüfter: leeres Gitter als Grund, davor die drehenden Flügel, ausgespart hinter den Lamellen */
+.fan{position:absolute;left:41.67px;top:561.67px;width:206.67px;height:206.67px;background:url(/*BASE*/) 0 0/100% 100%;clip-path:circle(100px);transition:filter 1s}
+.fan div{position:absolute;inset:0;-webkit-mask:linear-gradient(transparent 1.5px,#000 2.4px calc(100% - 2.4px),transparent calc(100% - 1.5px)) 0 -0.06px/100% 11.027px;mask:linear-gradient(transparent 1.5px,#000 2.4px calc(100% - 2.4px),transparent calc(100% - 1.5px)) 0 -0.06px/100% 11.027px}
+.fan i{position:absolute;left:-0.84px;top:-0.40px;width:208px;height:208px;background:url(/*BLADE*/) 0 0/100% 100%;opacity:.6;animation:turn var(--t,5s) linear infinite paused}.fan.on i{animation-play-state:running}@keyframes turn{to{transform:rotate(360deg)}}
+.up{animation:up 3.2s ease-in infinite}@keyframes up{0%{transform:translateY(0);opacity:0}25%{opacity:.75}100%{transform:translateY(-200px);opacity:0}}
+.br{animation:br 3s ease-in-out infinite}@keyframes br{50%{opacity:.5}}
+.kk{display:grid;grid-template-columns:auto auto auto auto;gap:3px 22px;margin-top:10px}.kk div{font-size:13.5px;color:#b4b9c2}.kk b{display:block;font-size:19px;font-weight:450;color:var(--c,var(--text));letter-spacing:-.01em}
+@media(prefers-reduced-motion:reduce){.pu,.fan i,.up,.br{animation:none}}
+</style></head><body><div class="proto" role="toolbar" aria-label="Prototyp-Steuerung"></div><div id="wrap"><div id="stage"><img id="img" alt="Wärmepumpe aufgeschnitten mit Kältekreis, Umschaltventil, Warmwasserspeicher mit Heizschlange, Pufferspeicher, Mischer, Pumpe und Heizkörper" src="/*IMG*/"><div class="fan" id="fan" aria-hidden="true"><div><i></i></div></div><svg class="fx" viewBox="0 0 1600 900" id="fx" aria-hidden="true"></svg><div id="ui"></div></div></div>
+<script>
+// Beispielwerte, frei gewählt
+const M={
+ heiz:{n:"Heizung",mode:"Heizung",el:600,th:2500,vl:38,rl:35.5,q:1200,rps:25,fan:380,hg:47,sg:3,ev:4,kl:34,air:7,ww:52,s1:34,s2:35,soll:38,hp:1,mix:20,out:7},
+ ww:{n:"Warmwasser",mode:"Warmwasser",el:1800,th:5000,vl:56,rl:51,q:900,rps:60,fan:620,hg:66,sg:3,ev:8,kl:49,air:7,ww:48,s1:34,s2:34,soll:38,hp:0,mix:-100,out:7},
+ aus:{n:"Bereitschaft",mode:"Bereitschaft",el:40,th:0,vl:32,rl:31.8,q:1000,rps:0,fan:0,hg:24,sg:15,ev:14,kl:21,air:10,ww:53,s1:31,s2:31.2,soll:36,hp:1,mix:0,out:10}};
+const $=id=>document.getElementById(id),f=(v,d=0)=>v==null?"–":v.toLocaleString("de-DE",{minimumFractionDigits:d,maximumFractionDigits:d}).replace("-","−"),pw=w=>w>=1000?`${f(w/1000,1)}<small> kW</small>`:`${f(w)}<small> W</small>`,C=v=>f(v,1)+" °C";
+let cur=M[location.hash.slice(1)]?location.hash.slice(1):"heiz",K=1;
+document.querySelector(".proto").innerHTML=`<a href="wall.html">Zurück zur Technikwand</a><span class="sep"></span>`+Object.entries(M).map(([k,c])=>`<button data-c="${k}">${c.n}</button>`).join("");
+function pick(k){cur=k;history.replaceState(null,"","#"+k);document.querySelectorAll("[data-c]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.c===k));render()}
+document.querySelector(".proto").addEventListener("click",e=>{const b=e.target.closest("[data-c]");if(b)pick(b.dataset.c)});
+function fit(){const w=$("wrap"),s=$("stage");K=Math.min(w.clientWidth/1600,w.clientHeight/900);s.style.transform=`scale(${K})`;s.style.left=(w.clientWidth-1600*K)/2+"px";s.style.top=(w.clientHeight-900*K)/2+"px"}
+new ResizeObserver(fit).observe($("wrap"));
+function round(q,R=19){let d="M"+q[0];for(let i=1;i<q.length;i++){if(i===q.length-1){d+="L"+q[i];continue}const n=(a,b)=>{const l=Math.hypot(b[0]-a[0],b[1]-a[1]),k=Math.min(R,l/2);return[b[0]-(b[0]-a[0])/l*k,b[1]-(b[1]-a[1])/l*k]};d+=`L${n(q[i-1],q[i])}Q${q[i]} ${n(q[i+1],q[i])}`}return d}
+const X=(x,y)=>[+(800+x*217).toFixed(1),+(247+(2.57-y)*217).toFixed(1)]; // Meter -> Bild (Rohrebene)
+const CL=[[-1.05,1.7,1],[-1.05,2.2,1],[-.5,2.5],[.35,2.5],[.95,2.5],[1.24,1.75,1],[-.5,1.25],[-1.22,.92],[-.9,.8],[.93,.25],[2.33,1.6],[2.2,.98],[1.71,.62,1]].map(k=>[...X(k[0]*1.003,k[1]),k[2]]);
+function render(){const c=M[cur],hz=cur==="heiz",ww=cur==="ww",on=c.rps>0;
+ const dim=on?"none":"brightness(.8) saturate(.92)";$("img").style.filter=$("fan").style.filter=dim;
+ $("fan").className="fan"+(on?" on":"");$("fan").style.setProperty("--t",on?(1330/c.fan).toFixed(1)+"s":"5s");
+ // on=0..1 Stärke, sp = Tempo
+ const line=(q,col,str,sp=90,w=6,R=19)=>{if(!str)return"";const P=w<6?64:96,d=round(q,R),L=w<6?[[34,4,.12],[26,3.8,.14],[19,3.5,.18],[12,3,.25],[6,2.4,.45]]:[[54,5.4,.1],[46,5.2,.11],[38,5,.12],[31,4.8,.14],[24,4.4,.17],[17,4,.22],[10,3.4,.3],[5,2.8,.45]];
+  return`<g style="--c:var(--${col});--w:${w};--P:${P}px;--t:${(P/sp).toFixed(2)}s"><path class="pw halo" d="${d}" style="opacity:${(.38*str).toFixed(2)};stroke-width:${w*2.3}"/><g ${w<6?"":'mask="url(#cl)"'}><path class="pw tube" d="${d}" style="opacity:${(.35+.6*str).toFixed(2)}"/><path class="pw hot" d="${d}" style="opacity:${(.5*str).toFixed(2)};stroke-width:${w<6?1.3:2}"/>${L.map(([l,b,o])=>`<path class="pw pu" d="${d}" style="--l:${l}px;stroke-width:${b};stroke-dasharray:${l} ${P-l};opacity:${(o*(.35+.65*str)).toFixed(2)}"/>`).join("")}</g></g>`};
+ let s=`<defs><mask id="cl" maskUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900"><rect width="1600" height="900" fill="#fff"/>${CL.map(k=>k[2]?`<rect x="${k[0]-11}" y="${k[1]-3}" width="22" height="6"/>`:`<rect x="${k[0]-3}" y="${k[1]-11}" width="6" height="22"/>`).join("")}</mask>
+ <linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7a3c"/><stop offset=".45" stop-color="#e0683f"/><stop offset="1" stop-color="${ww?"#d0603f":"#3f7fb8"}"/></linearGradient><clipPath id="wc"><rect x="820" y="423" width="116" height="311" rx="13"/></clipPath><radialGradient id="cg"><stop offset="0" stop-color="#ffb066" stop-opacity=".85"/><stop offset="1" stop-color="#ff7a2e" stop-opacity="0"/></radialGradient></defs>`;
+ // Kältekreis
+ if(on){const v=ww?95:55;s+=line([[401,640],[401,568],[339,568],[339,594]],"gas",.95,v,4.4,10);s+=line([[340,713],[340,739],[322,739]],"liq",.8,v,4.4,9);s+=line([[311,739],[305,739]],"cold",.8,v,4.4);s+=line([[305,766],[402,766],[402,745]],"cold",.8,v,4.4,10);
+  s+=`<ellipse cx="401" cy="694" rx="34" ry="52" fill="url(#cg)" opacity="${ww?.34:.2}" style="mix-blend-mode:screen"/>`}
+ // Wasserseite: Pumpe der WP läuft auch in Bereitschaft
+ const st=on?1:.32,v=40+c.q/13,V="hot",R=on?"ret":"ret";
+ s+=line([[362,614],[449,614]],V,st,v,5.2);s+=line([[449,641],[362,641]],R,st*.8,v,5.2);
+ const u=[[481,605],[572,605],[572,549]];
+ s+=line(u,V,st,v);s+=line([[481,631],[648,631],[648,687]].reverse(),R,st*.8,v);
+ if(ww){s+=line([[588,534],[762,534]],V,1,v);s+=line([[762,696],[656,696]],R,.8,v)}
+ else{s+=line([[572,520],[572,262],[1069,262],[1069,569]],V,st,v);s+=line([[1040,750],[987,750]],R,st*.8,v);s+=line([[762,750],[648,750],[648,705]],R,st*.8,v)}
+ if(c.hp){const h=on?.9:.45;s+=line([[1117,569],[1117,458],[1199,458]],V,h,80);s+=line([[1229,458],[1253,458]],V,h,80);s+=line([[1292,458],[1312,458]],V,h,80);s+=line([[1312,592],[1222,592]],R,h*.85,80);s+=line([[1206,592],[1171,592],[1171,741],[1153,741]],R,h*.85,80);if(c.mix<60)s+=line([[1214,583],[1214,474]],R,h*.45,50);
+  s+=`<rect x="1329" y="433" width="236" height="184" rx="6" fill="url(#hk)" opacity="${on?.34:.16}" style="mix-blend-mode:multiply"/><defs><linearGradient id="hk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a5c"/><stop offset="1" stop-color="#ffd9bd"/></linearGradient></defs>`;
+  s+=`<defs><clipPath id="hc"><rect x="1200" y="250" width="400" height="180"/></clipPath></defs><g clip-path="url(#hc)"><ellipse class="br" cx="1447" cy="432" rx="150" ry="92" fill="url(#cg)" opacity="${on?.42:.16}" style="mix-blend-mode:screen"/></g>`}
+ // Puffer: Lichtleiste, Farbe nach Temperatur
+ s+=`<defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8f4a"/><stop offset="1" stop-color="#7fb4e6"/></linearGradient></defs><rect x="1098.7" y="646" width="8.6" height="120" rx="4.5" fill="url(#pg)" opacity="${on?.95:.5}"/><rect x="1094" y="642" width="18" height="128" rx="9" fill="url(#pg)" opacity="${on?.35:.12}" style="filter:blur(7px)"/>`;
+ // Speicherwasser mit Schichtung, davor die Heizschlange im Bild
+ s+=`<g clip-path="url(#wc)"><rect x="820" y="438" width="116" height="300" fill="url(#wg)" opacity=".34" style="mix-blend-mode:screen"/><rect x="820" y="438" width="116" height="300" fill="url(#wg)" opacity=".2"/><rect x="820" y="437" width="116" height="1.5" fill="#fff" opacity=".45"/>${ww?`<ellipse class="br" cx="877" cy="620" rx="76" ry="118" fill="url(#cg)" opacity=".7" style="mix-blend-mode:screen"/>`+[0,1,2].map(i=>`<rect class="up" x="812" y="660" width="132" height="46" fill="url(#cg)" style="animation-delay:${i*1.05}s;mix-blend-mode:screen"/>`).join(""):""}</g>`;
+ const led=(x,y,on)=>`<circle cx="${x}" cy="${y}" r="7" fill="var(--${on?"heat":"text2"})" opacity="${on?.6:0}" style="filter:blur(4px)"/><rect x="${x-6}" y="${y-1.5}" width="12" height="3" rx="1.5" fill="${on?"var(--heat)":"#444952"}"/>`;
+ s+=led(572,526,on);s+=led(1213.5,450,!!c.hp);
+ // Pfeil am Umschaltventil: wohin die Wärme geht
+ s+=ww?`<path d="M606 520l12 14-12 14" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`:`<path d="M558 502l14-12 14 12" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="${on?1:.5}"/>`;
+ $("fx").innerHTML=s;
+ const B=(st,h,k="")=>`<div class="l ${k}" style="${st}">${h}</div>`,cop=c.th?c.th/c.el:null;
+ let o=`<div class="top"><h1>Wärmepumpe</h1><p>${hz?`heizt das Haus mit ${f(c.th/1000,1)} kW`:ww?`lädt den Warmwasserspeicher mit ${f(c.th/1000,1)} kW`:"Bereitschaft, nur die Pumpen laufen weiter"}</p><div class="stt" style="--c:var(--export)"><i></i>Keine Störung</div></div>`;
+ o+=B("left:26px;top:80px",`<div style="display:flex;gap:44px"><div><div class="nm">Strom</div><div class="v" style="${on?"color:var(--load)":""}">${pw(c.el)}</div></div><div><div class="nm">Wärme</div><div class="v" style="${on?"color:var(--heat)":""}">${pw(c.th)}</div></div><div><div class="nm">Arbeitszahl jetzt</div><div class="v">${f(cop,1)}</div></div></div><div style="position:relative;width:400px;margin-top:12px"><div style="height:5px;border-radius:9px;background:var(--load);width:${Math.max(4,c.el/5000*400)}px"></div><div style="height:5px;border-radius:9px;background:var(--heat);margin-top:5px;width:${Math.max(0,c.th/5000*400)}px"></div></div>`);
+ o+=B("left:26px;top:372px",`<div class="nm">Außengerät</div><div class="s">Verdichter <b>${f(c.rps,c.rps%1?1:0)} U/s</b>, Lüfter <b>${f(c.fan)} U/min</b>, Luft <b>${C(c.air)}</b></div><div class="kk"><div style="--c:${on?"var(--gas)":"var(--text)"}">Heißgas<b>${C(c.hg)}</b></div><div style="--c:${on?"var(--liq)":"var(--text)"}">Verflüssigt<b>${C(c.kl)}</b></div><div style="--c:${on?"var(--cold)":"var(--text)"}">Entspannt<b>${C(c.ev)}</b></div><div style="--c:${on?"var(--cold)":"var(--text)"}">Sauggas<b>${C(c.sg)}</b></div></div>`);
+ o+=B("left:470px;top:551px",`<div class="s">Vorlauf</div><div class="m" style="margin-top:-3px;${on?"color:var(--hot)":""}">${C(c.vl)}</div>`);
+ o+=B("left:470px;top:645px",`<div class="s">Rücklauf</div><div class="m" style="margin-top:-3px;${on?"color:var(--ret)":""}">${C(c.rl)}</div><div class="s" style="margin-top:2px">${f(c.q)} l/h</div>`);
+ o+=B("left:604px;top:466px",`<div class="s">Umschaltventil</div><div class="m">${ww?"Warmwasser":"Heizung"}</div>`);
+ o+=B("left:877px;top:286px",`<div class="nm">Warmwasser</div><div class="s">${ww?`<b style="color:var(--heat)">lädt bis 54 °C</b>`:"Soll 54 °C"}</div>`,"c");
+ o+=B("left:878px;top:446px",`<div class="v" style="font-size:31px;font-weight:500">${f(c.ww,1)}<small style="color:#fff"> °C</small></div>`,"c");
+ o+=B("left:1084px;top:368px",`<div class="nm">Pufferspeicher</div><div class="m">${C(c.s1)}</div>`);
+ o+=B("left:1228px;top:490px",`<div class="s">Mischer<br><b>${c.mix<=-100?"fährt zu":c.mix>0?`öffnet, ${f(c.mix)} %`:"hält"}</b></div><div class="s" style="margin-top:4px">Pumpe <b>${c.hp?"an":"aus"}</b></div>`);
+ o+=B("left:1328px;top:214px",`<div class="nm">Heizkreis</div><div class="v" style="font-size:40px;${c.hp&&on?"color:var(--heat)":""}">${f(c.s2,1)}<small> °C</small></div><div class="s">${c.hp?`Soll ${C(c.soll)}, Heizkurve 0,8`:"<b>pausiert</b>, solange Warmwasser lädt"}</div>`);
+ o+=`<div class="day">${[["Außen",C(c.out)],["Strom Heizen heute","6,0 kWh"],["Wärme Heizen","24,0 kWh"],["Strom Warmwasser","1,5 kWh"],["Wärme Warmwasser","4,2 kWh"],["Anlagendruck","1,8 bar"],["Heizstab","aus"]].map(x=>`<div>${x[0]}<b>${x[1]}</b></div>`).join("")}</div>`;
+ $("ui").innerHTML=o}
+fit();pick(cur);
+</script></body></html>

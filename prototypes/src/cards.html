@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kästen – Prototyp</title>
+<style>
+:root{--bg:#111214;--surface:#1d1f24;--text:#eef0f4;--text2:#9ba0aa;--chip:rgba(255,255,255,.06);--line:rgba(255,255,255,.08);
+--pv:#ffd54f;--grid:#f06a7a;--export:#81c995;--batt:#b9a6f2;--load:#6ec6ff;--heat:#ff9f5a;--bad:#ff6b5e}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font-family:Roboto,system-ui,sans-serif;display:flex;flex-direction:column;min-height:100%;color-scheme:dark}
+.proto{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 14px;background:#191a1e;border-bottom:1px solid var(--line);font-size:13px;color:var(--text2)}
+.proto b{color:var(--text);font-weight:600;margin-right:6px}
+.proto button{font:inherit;color:var(--text2);background:var(--chip);border:0;border-radius:99px;padding:6px 12px;cursor:pointer;min-height:32px}
+.proto button[aria-pressed=true]{background:#eef0f4;color:#17181b}
+.proto button:disabled{opacity:.35;cursor:default}
+.proto button:focus-visible{outline:2px solid var(--batt);outline-offset:2px}
+.sep{width:1px;height:20px;background:var(--line);margin:0 6px}
+#wrap{flex:1;position:relative;overflow:hidden auto}
+#stage{position:absolute;transform-origin:0 0;font-variant-numeric:tabular-nums}
+#stage svg.pipes{position:absolute;inset:0;overflow:visible}
+.pipe{fill:none;stroke:#3a3d45;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;transition:stroke .3s}
+.pipe.on{stroke:color-mix(in srgb,var(--c) 60%,#1d1f24)}
+.pipe.unk{stroke-dasharray:2 12;stroke:#6b7079}
+.dots{fill:none;stroke:#fff;stroke-width:3.6;stroke-linecap:round;stroke-dasharray:.1 19.9;opacity:0}
+.dots.on{opacity:.92;animation:flow var(--t) linear infinite}
+.dots.rev{animation-direction:reverse}
+@keyframes flow{to{stroke-dashoffset:-20}}
+.n{position:absolute;background:var(--surface);border:1px solid var(--line);border-radius:1.2em;padding:.9em 1em;display:flex;flex-direction:column;gap:.35em;--c:var(--text2);transition:border-color .3s;overflow:hidden}
+.n.on{border-color:color-mix(in srgb,var(--c) 55%,transparent)}
+.n.bad{--c:var(--bad);border-color:var(--bad)}
+.h{display:flex;align-items:center;gap:.6em;min-width:0}
+.h svg.i{width:1.45em;height:1.45em;flex:none;fill:var(--c)}
+.h .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.h .st{margin-left:auto;font-size:.8em;color:var(--text2);white-space:nowrap}
+.v{font-size:2.15em;font-weight:650;line-height:1.05;letter-spacing:-.01em}
+.n.on .v{color:var(--c)}
+.v small{font-size:.5em;font-weight:500;color:var(--text2);letter-spacing:0}
+.s{font-size:.86em;color:var(--text2);line-height:1.35}
+.s b{color:var(--text);font-weight:600}
+.s.warn,.st.warn{color:var(--bad)}
+.push{margin-top:auto}
+.row{display:flex;align-items:flex-end;gap:.9em}
+.row>.grow{flex:1;min-width:0}
+.strings{display:grid;gap:.4em;margin-top:auto}
+.bar{display:grid;grid-template-columns:4.6em 1fr 4.4em;align-items:center;gap:.6em;font-size:.86em;color:var(--text2)}
+.bar i{display:block;height:.5em;border-radius:9px;background:var(--chip);overflow:hidden}
+.bar i u{display:block;height:100%;background:var(--c);border-radius:9px}
+.bar span:last-child{text-align:right;color:var(--text)}
+.cells{display:flex;gap:.35em;height:4.6em}
+.cells div{width:1.7em;border-radius:.4em;background:var(--chip);border:1px solid var(--line);position:relative;overflow:hidden}
+.cells u{position:absolute;inset:auto 0 0 0;background:var(--batt)}
+.cells s{position:absolute;left:0;right:0;border-top:2px solid var(--bad)}
+.sw{width:100%;height:3.1em}
+.sw line,.sw path{stroke:var(--text2);stroke-width:4;stroke-linecap:round;fill:none}
+.sw .arm{stroke:var(--c);stroke-width:5;transform-origin:70px 22px;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.sw circle{fill:var(--c)}
+.sw text{fill:var(--text2);font-size:13px}
+.fan{animation:spin var(--ft,2s) linear infinite;transform-origin:50% 50%;transform-box:fill-box}
+@keyframes spin{to{transform:rotate(360deg)}}
+.tile{padding:.8em .9em;gap:.2em}
+.tile .v{font-size:1.45em}
+.tile .h{gap:.45em}.tile .h .t{font-size:.93em}
+.port .facts{gap:.6em 1em}
+.tile.dash{border-style:dashed}
+.facts{display:grid;gap:.9em 1em;margin-top:auto}
+.facts div{font-size:.86em;color:var(--text2)}
+.facts b{display:block;font-size:1.3em;color:var(--text);font-weight:600}
+.top{position:absolute;display:flex;align-items:center;gap:1em}
+.top h1{font-size:1.5em;font-weight:650;margin:0;white-space:nowrap}
+.top p{margin:0;color:var(--text2);font-size:1em}
+.pill{margin-left:auto;padding:.45em 1em;border-radius:99px;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c);font-weight:600;white-space:nowrap}
+.port .top{flex-wrap:wrap;gap:.3em .8em}.port .top p{order:3;flex-basis:100%}
+.list{display:grid;gap:.5em;margin-top:.3em}
+@media (prefers-reduced-motion:reduce){.dots.on,.fan{animation:none}}
+</style></head><body>
+<div class="proto" role="toolbar" aria-label="Prototyp-Steuerung"><b><a style="color:inherit" href="cards.html" aria-current="page">1 Kästen</a></b><a style="color:inherit" href="wall.html">2 Technikwand</a><span class="sep"></span><span id="cases"></span><span class="sep"></span><span id="wps"></span><span class="sep"></span><span id="lay"></span></div>
+<div id="wrap"><div id="stage"></div></div>
+<script>
+const ICON=/*ICONS*/{};
+const CASES={
+ sonne:{n:"Sonne, Einspeisung",pv:[3300,2900],batt:2400,soc:64,grid:-2450,wp:420,heat:1500,mode:"Heizung",wall:0,cons:[["Waschmaschine",310,"wash"],["Schreibtisch",120,"pc"],["TV",85,"tv"]],other:95,out:9.4,today:[18.6,.92,.81,2.1,6.4,.57]},
+ winter:{n:"Winterabend, Netzbezug",pv:[0,0],batt:0,soc:5,grid:1980,wp:1150,heat:3400,mode:"Heizung",wall:0,cons:[["TV",140,"tv"],["Trockner",0,"dry"],["Schreibtisch",95,"pc"]],other:180,out:-1.2,today:[1.4,1,.05,31.2,0,8.47]},
+ akku:{n:"Speicher entlädt",pv:[0,0],batt:-870,soc:58,grid:0,wp:380,heat:1450,mode:"Warmwasser",wall:0,cons:[["TV",130,"tv"],["Licht",70,"light"],["Schreibtisch",60,"pc"]],other:90,out:6.1,today:[14.2,.88,.74,3.8,1.7,1.03]},
+ ausfall:{n:"Stromausfall",off:1,pv:[520,380],batt:-650,soc:47,grid:0,wp:900,heat:3000,mode:"Heizung",wall:0,cons:[["Kühlschrank",110,"fridge"],["Homelab",95,"pc"],["Licht",60,"light"]],other:150,out:3.0,today:[4.9,1,.62,3.1,0,.84]},
+ fehlt:{n:"Störung, Werte fehlen",bad:1,pv:null,batt:null,soc:null,grid:1240,wp:0,heat:0,mode:"Störung",wall:0,cons:[["Trockner",640,"dry"],["TV",90,"tv"],["Schreibtisch",80,"pc"]],other:130,out:4.2,today:[null,null,null,12.6,0,3.42]}
+};
+// Vorschau: Wärmepumpe umschalten. Die Mehr- oder Minderleistung trägt das Netz, im Insel- und Speicherbetrieb der Speicher.
+const WPM={auto:["WP wie Situation"],aus:["WP aus",0,0,"Aus"],heiz:["WP Heizung",900,3150,"Heizung"],ww:["WP Warmwasser",1400,3900,"Warmwasser"]};
+let wpm="auto";
+function withWP(c){if(wpm==="auto"||c.bad)return c;const[,w,h,m]=WPM[wpm],d=w-c.wp,o={...c,wp:w,heat:h,mode:m};if(c.off||c.batt<-5)o.batt=c.batt-d;else o.grid=c.grid+d;
+ if(o.batt>0&&c.batt<0){if(!c.off)o.grid-=o.batt,o.batt=0}return o}
+const MIN=5,CAP=15;
+const f=(v,d=0)=>v==null?"–":v.toLocaleString("de-DE",{minimumFractionDigits:d,maximumFractionDigits:d}).replace("-","−");
+const p=w=>w==null?"– <small>W</small>":Math.abs(w)>=1000?f(Math.abs(w)/1000,1)+" <small>kW</small>":f(Math.abs(w))+" <small>W</small>";
+const t=w=>p(w).replace(/<\/?small>/g,"");
+const ic=(k,c="")=>`<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>`;
+const L={W:1600,H:900,fs:17,top:[40,22,1520,56],
+ b:{pv:[40,100,320,220],wr:[450,100,300,220],sg:[840,100,320,220],net:[1250,100,310,220],day:[40,400,320,220],bat:[450,400,300,220],house:[840,400,320,170],wp:[1250,400,310,220],hz:[1250,710,147,140],ww:[1413,710,147,140]},
+ tiles:{x:40,y:710,w:180,h:140,g:8,n:6},
+ l:{pv:[[360,210],[450,210]],bat:[[600,320],[600,400]],ac:[[750,210],[840,210]],net:[[1160,210],[1250,210]],house:[[1000,320],[1000,400]],wp:[[1160,485],[1250,485]],hz:[[1323,620],[1323,710]],ww:[[1487,620],[1487,710]]}};
+const P={W:400,H:1226,fs:12.5,top:[16,12,368,52],
+ b:{pv:[16,76,174,150],net:[210,76,174,150],wr:[16,262,174,150],sg:[210,262,174,150],bat:[16,448,174,160],house:[210,448,174,160],wp:[210,644,146,164],hz:[16,644,158,76],ww:[16,732,158,76],cons:[16,844,368,196],day:[16,1060,368,150]},
+ l:{pv:[[103,226],[103,262]],net:[[297,262],[297,226]],ac:[[190,337],[210,337]],bat:[[103,412],[103,448]],house:[[297,412],[297,448]],wp:[[283,608],[283,644]],hz:[[210,682],[174,682]],ww:[[210,770],[174,770]],cons:[[370,608],[370,844]]}};
+function path(q,r=14){let d=`M${q[0]}`;for(let i=1;i<q.length;i++){if(i<q.length-1){const[a,b,c]=[q[i-1],q[i],q[i+1]];const u=(m,n)=>{const l=Math.hypot(n[0]-m[0],n[1]-m[1])||1,k=Math.min(r,l/2);return[n[0]-(n[0]-m[0])/l*k,n[1]-(n[1]-m[1])/l*k]};d+=`L${u(a,b)}Q${b} ${u(c,b)}`}else d+=`L${q[i]}`}return d}
+let cur="sonne",lay="auto";
+function render(){
+ const c=withWP(CASES[cur]),wrap=document.getElementById("wrap"),st=document.getElementById("stage");
+ const port=lay==="hoch"||(lay==="auto"&&wrap.clientWidth<700),G=port?P:L;
+ const pv=c.pv?c.pv[0]+c.pv[1]:null,ac=pv==null?null:pv-c.batt,house=pv==null?null:c.grid+ac;
+ const known=c.wp+c.wall+c.other+c.cons.reduce((a,x)=>a+x[1],0),rest=house==null?null:Math.max(0,house-known);
+ const run=c.soc==null||!house?null:Math.max(0,(c.soc-MIN)/100*CAP/(house/1000));
+ const box=(k,cls,col,html)=>{const[x,y,w,h]=G.b[k];return`<section class="n ${cls}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;--c:var(--${col})">${html}</section>`};
+ const head=(i,n,s="",w="")=>`<div class="h">${ic(i)}<span class="t">${n}</span>${s?`<span class="st ${w}">${s}</span>`:""}</div>`;
+ const imp=c.grid>0,exp=c.grid<0;let o="";
+ o+=box("pv",pv>0?"on":"","pv",head("solar","PV")+`<div class="v">${p(pv)}</div>`+`<div class="strings">${[0,1].map(i=>`<div class="bar"><span>String ${i+1}</span><i><u style="width:${c.pv?c.pv[i]/50:0}%"></u></i><span>${c.pv?t(c.pv[i]):"–"}</span></div>`).join("")}</div>`);
+ o+=box("wr",c.bad?"bad":Math.abs(ac)>5?"on":"",pv>0?"pv":"batt",head("inverter","Wechselrichter")+`<div class="v">${p(ac)}</div><div class="s push">${c.bad?`<span class="s warn"><b>Nicht erreichbar</b></span><br>letzter Wert vor 6 Min.`:`<b>${c.off?"Inselbetrieb":Math.abs(ac)>5?"am Netz":"bereit"}</b><br>${port?"37 °C":"37 °C, keine Alarme"}`}</div>`);
+ const noRes=run!=null&&run<.1;
+ o+=box("sg",c.off?"bad":c.bad?"":"on",c.off?"bad":c.bad?"text2":"export",head("shield","Notstrom")+
+  `<svg class="sw" viewBox="0 0 240 44" aria-hidden="true"><path d="M8 22H70"/><path d="M150 22H232"/><path class="arm" d="M70 22H150" ${c.bad?'stroke-dasharray="1 11"':""} style="transform:rotate(${c.off?-24:0}deg)"/><circle cx="70" cy="22" r="6"/><circle cx="150" cy="22" r="6"/><text x="8" y="42">Haus</text><text x="206" y="42">Netz</text></svg>`+
+  `<div class="s push"><b>${c.off?"Netz ausgefallen, Haus läuft weiter":c.bad?"Status unbekannt":"Netz verbunden"}</b><br>${run==null?"Reserve unbekannt":noRes?`<span class="s warn">Keine Reserve im Speicher</span>`:`Speicher allein reicht ≈ ${f(run,run<10?1:0)} h`}</div>`);
+ o+=box("net",c.off?"bad":imp||exp?"on":"",exp?"export":"grid",head("tower","Netz",c.off?"":exp?"Einspeisung":imp?"Bezug":"")+(c.off?`<div class="v">Kein Netz</div><div class="s push">seit 12 Min.</div>`:`<div class="v">${p(c.grid)}</div><div class="s push">${exp?"Grenze 5,5 kW":port?"230 V":"230 V auf allen Phasen"}</div>`));
+ const bl=c.soc!=null&&c.soc<=MIN;
+ o+=box("bat",Math.abs(c.batt)>5?"on":"","batt",head("battery","Speicher",c.batt==null?"":c.batt>5?"lädt":c.batt<-5?"entlädt":"Ruhe")+`<div class="v">${c.soc==null?"–":f(c.soc)} <small>%</small></div><div class="row push"><div class="grow"><div class="s"><b>${t(c.batt)}</b><br>${c.soc==null?"":bl?`<span class="s warn">am Minimum</span>`:f((c.soc-MIN)/100*CAP,1)+" kWh nutzbar"}</div></div><div class="cells" title="3 Module, rote Linie: Mindest-Ladestand">${[0,1,2].map(()=>`<div><u style="height:${c.soc||0}%"></u><s style="bottom:${MIN}%"></s></div>`).join("")}</div></div>`);
+ o+=box("house",house>5?"on":"","load",head("home","Haus")+`<div class="v">${p(house)}</div><div class="s push">${house==null?"Summe unvollständig":srcText(c,pv,house)}</div>`);
+ o+=box("wp",c.bad?"bad":c.wp>20?"on":"","heat",`<div class="h"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path class="${c.wp>20?"fan":""}" style="--ft:${c.wp>800?1:1.8}s" d="${ICON.fan}"/></svg><span class="t">Wärmepumpe</span></div><div class="v">${p(c.wp)}</div><div class="s push">${c.bad?`<span class="s warn"><b>Störung</b></span><br>Fehlercode vorhanden`:c.wp<=20?"<b>Aus</b><br>in Bereitschaft":`<b>${c.mode}</b><br>${t(c.heat)} Wärme${port?"":", "}${port?"<br>":""}COP ${f(c.heat/c.wp,1)}`}</div>`);
+ const hz=c.mode==="Heizung"&&!c.bad,ww=c.mode==="Warmwasser";
+ const sm=(k,on,i,n,v,s)=>box(k,"tile "+(on?"on":""),"heat",port?`<div class="h">${ic(i)}<span class="t">${n}</span></div><div class="s"><b>${v}</b> ${s}</div>`:head(i,n)+`<div class="v">${v}</div><div class="s push">${s}</div>`);
+ o+=sm("hz",hz,"heatwave","Heizkreis",hz?"37,5 °C":"28,1 °C","Vorlauf")+sm("ww",ww,"tank","Wasser",ww?"49,2 °C":"53,5 °C",ww?"lädt bis 54 °C":"Speicher");
+ const cons=[["Wallbox",c.wall,"car",0],...c.cons.map(x=>[...x,0]),["Weitere (9)",c.other,"dots",0],["Nicht erfasst",rest,"help",1]];
+ let bus="",tl=[];
+ if(port){o+=box("cons","on","load",head("plug","Verbraucher")+`<div class="list">${cons.map(x=>`<div class="bar" style="grid-template-columns:8em 1fr 4.4em"><span>${x[0]}</span><i><u style="width:${house?Math.min(100,(x[1]||0)/house*100):0}%"></u></i><span>${t(x[1])}</span></div>`).join("")}</div>`)}
+ else{const T=G.tiles;cons.forEach((x,i)=>{const X=T.x+i*(T.w+T.g+7);o+=`<section class="n tile ${x[1]>5?"on":""} ${x[3]?"dash":""}" style="left:${X}px;top:${T.y}px;width:${T.w}px;height:${T.h}px;--c:var(--load)">${head(x[2],x[0])}<div class="v push">${p(x[1])}</div><div class="s">${house&&x[1]!=null?f(x[1]/house*100)+" % vom Haus":"&nbsp;"}</div></section>`;tl.push(["c"+i,[[1000,570],[1000,665],[X+T.w/2,665],[X+T.w/2,T.y]],x[1],"load"])})}
+ const d=c.today;
+ o+=box("day","","text2",head("sun","Heute","außen "+f(c.out,1)+" °C")+`<div class="facts push" style="grid-template-columns:repeat(3,1fr)">${[["PV",f(d[0],1)+" kWh"],["Eigenverbr.",d[1]==null?"–":f(d[1]*100)+" %"],["Autarkie",d[2]==null?"–":f(d[2]*100)+" %"],["Bezug",f(d[3],1)+" kWh"],["Einspeisung",f(d[4],1)+" kWh"],["Kosten",f(d[5],2)+" €"]].map(x=>`<div>${x[0]}<b>${x[1]}</b></div>`).join("")}</div>`);
+ const e=G.l;
+ const lines=[["pv",e.pv,pv,"pv"],["bat",e.bat,c.batt,"batt"],["ac",e.ac,ac,pv>0?"pv":"batt"],["net",e.net,-c.grid,exp?"export":"grid"],["house",e.house,house,"load"],["wp",e.wp,c.wp,"load"],["hz",e.hz,hz?c.heat:0,"heat"],["ww",e.ww,ww?c.heat:0,"heat"],...(port?[["cons",e.cons,house==null?null:house-c.wp,"load"]]:tl)];
+ let s="";const seen=lines.map(([k,q,w,col])=>{const on=w!=null&&Math.abs(w)>5,D=path(q);return[on,`<path class="pipe ${on?"on":""} ${w==null?"unk":""}" style="--c:var(--${col})" d="${D}"/>`,`<path class="dots ${on?"on":""} ${w<0?"rev":""}" style="--t:${(1.5-Math.min(1.1,Math.sqrt(Math.abs(w||0))/65)).toFixed(2)}s" d="${D}"/>`]}).sort((a,b)=>a[0]-b[0]);
+ s=seen.map(x=>x[1]).join("")+seen.map(x=>x[2]).join("");
+ const[tx,ty,tw,th]=G.top,ok=!c.bad&&!c.off;
+ const txt=c.off?(c.batt>=0?"Inselbetrieb: PV versorgt das Haus":"Inselbetrieb: PV und Speicher versorgen das Haus"):c.bad?"Wechselrichter-Werte fehlen, Netz und Verbraucher laufen weiter":exp?`Sonne deckt das Haus, ${t(c.grid)} gehen ins Netz`:imp?`${t(c.grid)} kommen aus dem Netz`:"Speicher versorgt das Haus";
+ st.className=port?"port":"";st.style.cssText=`width:${G.W}px;height:${G.H}px;font-size:${G.fs}px`;
+ st.innerHTML=`<svg class="pipes" width="${G.W}" height="${G.H}" aria-hidden="true">${s}</svg><div class="top" style="left:${tx}px;top:${ty}px;width:${tw}px;min-height:${th}px"><h1>Energie</h1><p>${txt}</p><span class="pill" style="--c:var(--${ok?"export":"bad"})">${ok?"Alles in Ordnung":c.off?"Stromausfall":"2 Störungen"}</span></div>`+o;
+ fit(G,port);
+ for(const b of document.querySelectorAll("[data-c]"))b.setAttribute("aria-pressed",b.dataset.c===cur);
+ for(const b of document.querySelectorAll("[data-w]")){b.setAttribute("aria-pressed",b.dataset.w===wpm);b.disabled=!!c.bad}
+ for(const b of document.querySelectorAll("[data-l]"))b.setAttribute("aria-pressed",b.dataset.l===lay);
+}
+function srcText(c,pv,h){const net=Math.max(0,c.grid),bat=Math.max(0,-c.batt),sun=Math.max(0,h-net-bat),a=[["PV",sun],["Speicher",bat],["Netz",net]].filter(x=>x[1]/h>.005);return"aus "+a.map(x=>a.length>1?`${x[0]} ${f(x[1]/h*100)} %`:`<b>${x[0]}</b>`).join(", ")}
+function fit(G,port){const w=document.getElementById("wrap"),st=document.getElementById("stage");const k=port?Math.min(w.clientWidth/G.W,1.35):Math.min(w.clientWidth/G.W,w.clientHeight/G.H);st.style.transform=`scale(${k})`;st.style.left=Math.max(0,(w.clientWidth-G.W*k)/2)+"px";st.style.top=port?"0":Math.max(0,(w.clientHeight-G.H*k)/2)+"px"}
+document.getElementById("cases").innerHTML=Object.entries(CASES).map(([k,c])=>`<button data-c="${k}">${c.n}</button>`).join(" ");
+document.getElementById("wps").innerHTML=Object.entries(WPM).map(([k,v])=>`<button data-w="${k}">${v[0]}</button>`).join(" ");
+document.getElementById("lay").innerHTML=[["auto","Automatisch"],["quer","Quer"],["hoch","Handy"]].map(x=>`<button data-l="${x[0]}">${x[1]}</button>`).join(" ");
+document.querySelector(".proto").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.c)cur=b.dataset.c;if(b.dataset.l)lay=b.dataset.l;if(b.dataset.w)wpm=b.dataset.w;render()});
+new ResizeObserver(render).observe(document.getElementById("wrap"));
+</script></body></html>
